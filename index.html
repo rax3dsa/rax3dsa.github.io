@@ -754,7 +754,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '163';
+const APP_VERSION = '164';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1917,7 +1917,7 @@ const STAGE_WA = [
   n => 'طلبك ORD-' + n + ' الحين قيد الطباعة 🖨️',
   n => 'طباعة طلبك ORD-' + n + ' خلصت 👌 وعلى وشك التجميع والفحص قبل التسليم.',
   n => 'طلبك ORD-' + n + ' جاهز للتسليم 🎉 نتواصل معك لتحديد الاستلام.',
-  n => 'تم تسليم طلبك ORD-' + n + ' 💛 شكراً لتعاملك مع RAX3D، ويسعدنا رأيك فيه.'
+  n => 'تم تسليم طلبك ORD-' + n + ' 💛 شكراً لتعاملك مع RAX3D، ويسعدنا تقييمك لتجربتك معنا ⭐ رأيك يهمنا ويساعدنا نتطور.'
 ];
 function stageWaSheet(num, st) {
   const r = ordAll().find(x => String(x.num) === String(num)); if (!r) return;
