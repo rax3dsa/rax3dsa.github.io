@@ -754,7 +754,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '164';
+const APP_VERSION = '165';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1912,6 +1912,18 @@ document.getElementById('ordList').addEventListener('change', e => {
     .withFailureHandler(er => { toast('تعذّر الحفظ: ' + ((er && er.message) || er)); ordRender(); }).setStage({ key: key, stage: st });
 });
 // 11-26: عند تغيير مرحلة الطلب تظهر شاشة «أبلغ العميل» برسالة واتساب جاهزة (الإرسال بضغطة لأن واتساب لا يسمح بإرسال تلقائي)
+// 11-30: رابط تقييم كل قطعة في الفاتورة = صفحة القطعة في المتجر مع rev=1 (تنزل للتقييمات)؛ القطع المعروفة بالموقع فقط، حتى 4
+function reviewLinks(r) {
+  const out = [], seen = new Set();
+  (r.items || []).forEach(it => {
+    if (!it || it.gift || it.type === 'مجموعة' || out.length >= 4) return;
+    let id = it.pid && SITEP && SITEP.p && SITEP.p[it.pid] ? it.pid : '';
+    if (!id && SITEP && SITEP.n) { const nm = String(it.desc || '').split(' — ')[0].replace(/^طلب خاص:\s*/, '').trim().replace(/\s+/g, ' ').toLowerCase(); id = SITEP.n[nm] || ''; }
+    if (!id || seen.has(id)) return; seen.add(id);
+    out.push({ n: String(it.desc || '').split(' — ')[0].trim(), u: 'https://rax3d.com/?p=' + encodeURIComponent(id) + '&rev=1' });
+  });
+  return out;
+}
 const STAGE_WA = [
   n => 'تم اعتماد طلبك ORD-' + n + ' ✅ وبدأنا نجهّزه.',
   n => 'طلبك ORD-' + n + ' الحين قيد الطباعة 🖨️',
@@ -1922,7 +1934,8 @@ const STAGE_WA = [
 function stageWaSheet(num, st) {
   const r = ordAll().find(x => String(x.num) === String(num)); if (!r) return;
   const ph = ordWaPhone(r.phone); if (!ph || !STAGE_WA[st]) return;
-  const txt = 'أهلاً ' + (r.client || '') + '، ' + STAGE_WA[st](num) + '\nتابع طلبك من هنا:\n' + TRACK_URL(num);
+  const rv = st === 4 ? reviewLinks(r) : [];   // 11-30: عند التسليم بدل رابط المتابعة روابط تقييم القطع في صفحة كل قطعة
+  const txt = 'أهلاً ' + (r.client || '') + '، ' + STAGE_WA[st](num) + (rv.length ? '\nقيّم ' + (rv.length > 1 ? 'قطعك' : 'قطعتك') + ' من هنا:\n' + rv.map(x => (rv.length > 1 ? x.n + '\n' : '') + x.u).join('\n') : '\nتابع طلبك من هنا:\n' + TRACK_URL(num));
   let el = document.getElementById('stgSheet');
   if (!el) { el = document.createElement('div'); el.className = 'sheet'; el.id = 'stgSheet'; document.body.appendChild(el); el.addEventListener('click', e => { if (e.target === el) el.classList.remove('on'); }); }
   el.innerHTML = '<div class="box"><h2>أبلغ العميل بالمرحلة؟</h2><p style="margin:0 0 8px"><b>' + esc(r.client || '') + '</b> · ORD-' + esc(String(num)) + ' → ' + esc(STAGES[st]) + '</p><p style="white-space:pre-wrap;font-size:14px;color:var(--mute);border:1px solid var(--line,#333);border-radius:12px;padding:10px">' + esc(txt) + '</p><button type="button" class="save" id="stgGo">💬 أرسل للعميل على واتساب</button><button type="button" class="ghost" id="stgX">لاحقاً</button></div>';
