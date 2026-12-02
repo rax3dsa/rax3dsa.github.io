@@ -755,7 +755,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '169';
+const APP_VERSION = '170';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1785,7 +1785,7 @@ async function ordLoad() {
   } catch (e) { document.getElementById('ordSync').textContent = 'تعذّر جلب الطلبات: ' + ((e && e.message) || e); return false; }
 }
 const ordPay = r => r.cod ? '💵 دفع عند الاستلام' : '💳 دفع إلكتروني';
-const ordMode = r => r.pickupAt === 'ريمدي' ? '🏪 استلام من فرع ريمدي (بدون توصيل)' : r.mode === 'delivery' || (r.mode == null && !r.cod && Number(r.ship) > 0) ? '🚚 توصيل' : '🤝 استلام مباشر';
+const ordMode = r => r.pickupAt === 'ريمدي' ? '🏪 استلام من فرع ريمدي (بدون توصيل)' : r.pickupAt === 'ريمدي (جزئي)' ? '🏪 قطع ريمدي من فرعه + ' + (r.mode === 'delivery' ? '🚚 توصيل لبقية القطع' : '🤝 استلام بقية القطع') : r.mode === 'delivery' || (r.mode == null && !r.cod && Number(r.ship) > 0) ? '🚚 توصيل' : '🤝 استلام مباشر';
 const clampSt = v => Math.max(0, Math.min(4, Math.floor(+v) || 0));
 const ORD_LOC = {};   // مرحلة غيّرتها الآن: تبقى دقيقتين حتى لا تعيدها قراءة الملف المشترك القديمة قبل ما تنكتب
 const ordSt = r => {   // المرحلة: تغيير حديث ← الملف المشترك (طلبات المتجر) ← الفاتورة نفسها ← بلا مرحلة: أقدم من 10 أيام = «تم التسليم» (نفس ما يراه العميل في المتجر)
@@ -1840,7 +1840,7 @@ const REMEDY_RATE = 0.25, REM_PAID_KEY = 'rax3d_remedy_paid';
 let REM_M = '';
 const remPaid = () => { try { return JSON.parse(localStorage.getItem(REM_PAID_KEY) || '{}') || {}; } catch (e) { return {}; } };
 function remLines(rows) {   // كل طلب سليم: العمولة تُقرَّب لكل طلب فيجمع الكشف مع بعضه
-  return rows.filter(isLive).map(r => { const paid = r2(Number(r.total) || 0), com = r2(paid * REMEDY_RATE); return { r, paid, com, ours: r2(paid - com) }; });
+  return rows.filter(isLive).map(r => { const paid = r2(r.rmdTotal != null ? Number(r.rmdTotal) || 0 : Number(r.total) || 0), com = r2(paid * REMEDY_RATE); return { r, paid, com, ours: r2(paid - com) }; });
 }
 const remSum = ls => ls.reduce((a, x) => ({ n: a.n + 1, paid: r2(a.paid + x.paid), com: r2(a.com + x.com), ours: r2(a.ours + x.ours) }), { n: 0, paid: 0, com: 0, ours: 0 });
 function remedyData() {
