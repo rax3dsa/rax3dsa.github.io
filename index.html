@@ -755,7 +755,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '170';
+const APP_VERSION = '171';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1861,6 +1861,72 @@ function remedyCsv(d) {
   const t = remSum(d.ls); out.push(['المجموع', '', '', '', t.paid, t.com, t.ours].map(q).join(','));
   return '﻿' + out.join('\r\n');
 }
+// كشف ريمدي PDF (المالك 12-02): يُسلَّم لريمدي، وعليه شعار ريمدي وشعار RAX3D. شعار ريمدي ملف `remedy-logo.png` (مقصوص من عقده؛ استبدله بالأصلي إن توفر)، وإن تعذّر يُكتب اسمه نصًا.
+let remLogoImg = null;
+function getRemLogo() {
+  if (remLogoImg) return Promise.resolve(remLogoImg);
+  return new Promise(res => { const im = new Image(); im.onload = () => { remLogoImg = im; res(im); }; im.onerror = () => res(null); im.src = 'remedy-logo.png'; });
+}
+function remedyPdf(d, m) {
+  const fontReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 30px "IBM Plex Sans Arabic"'), document.fonts.load('400 24px "IBM Plex Sans Arabic"')]).catch(() => {}) : Promise.resolve();
+  return Promise.all([getLogo(), getRemLogo(), fontReady]).then(([logo, rlogo]) => {
+    const W = 1240, H = 1754, M = 80, R = W - M, rh = 54, PER = 15, F = '"IBM Plex Sans Arabic","Geeza Pro",Tahoma,Arial,sans-serif';
+    const GOLD = '#B8902A', GOLDL = '#E0B64A', CREAM = '#FBF5E6', LINE = '#D9D2C0', INK = '#1a1a1a', money = v => fmt(v) + ' ر.س';
+    const ls = (d.by[m] || []).slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)), t = remSum(ls), pages = Math.max(1, Math.ceil(ls.length / PER)), jp = [];
+    const mname = m === '0000-00' ? 'بدون تاريخ' : monthName(m);
+    for (let pg = 0; pg < pages; pg++) {
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+      const txt = (v, x, y, o = {}) => { c.font = (o.w || 400) + ' ' + (o.s || 24) + 'px ' + F; c.fillStyle = o.c || INK; c.textAlign = o.a || 'right'; c.direction = o.ltr ? 'ltr' : 'rtl'; c.textBaseline = 'middle'; let q = String(v); if (o.max) { while (c.measureText(q).width > o.max && q.length > 1) q = q.slice(0, -1); } c.fillText(q, x, y); };
+      const box = (x, y, w, hh, fill) => { if (fill) { c.fillStyle = fill; c.fillRect(x, y, w, hh); } c.strokeStyle = LINE; c.lineWidth = 1.5; c.strokeRect(x, y, w, hh); };
+      // الشعاران: RAX3D على اليمين وريمدي على اليسار، بينهما ×
+      const lh = 110;
+      if (logo) { const lw = lh * logo.width / logo.height; c.drawImage(logo, R - lw, 60, lw, lh); } else txt('RAX3D', R, 115, { s: 70, w: 700, c: GOLD, ltr: true });
+      if (rlogo) { const rw = Math.min(380, lh * rlogo.width / rlogo.height); c.drawImage(rlogo, M, 60 + (lh - rw * rlogo.height / rlogo.width) / 2, rw, rw * rlogo.height / rlogo.width); } else txt('ريمدي · Remedy', M, 115, { a: 'left', s: 50, w: 700, c: '#2f4a2f' });
+      txt('×', W / 2, 115, { a: 'center', s: 60, w: 700, c: GOLD });
+      c.fillStyle = GOLD; c.fillRect(M, 205, W - 2 * M, 5);
+      txt('كشف مبيعات ريمدي', W / 2, 262, { s: 44, w: 700, c: GOLD, a: 'center' });
+      txt(mname, W / 2, 312, { s: 32, w: 700, a: 'center' });
+      c.fillStyle = '#FFF6DC'; c.fillRect(M, 345, W - 2 * M, 50); c.strokeStyle = GOLD; c.lineWidth = 2; c.strokeRect(M, 345, W - 2 * M, 50);
+      txt('عمولة ريمدي ' + (REMEDY_RATE * 100) + '% من سعر القطعة دون التوصيل، شاملة الضريبة، على المبلغ المدفوع فعلًا بعد الخصم', W / 2, 370, { a: 'center', s: 22, w: 700, c: GOLD });
+      let y = 430;
+      const cols = [60, 140, 180, 300, 160, 170, 190], heads = ['#', 'الطلب', 'التاريخ', 'القطع', 'المدفوع', 'عمولة ريمدي', 'حصة RAX3D'], xs = []; let x = R; cols.forEach(w => { xs.push([x - w, w]); x -= w; });
+      const tot = cols.reduce((a, b) => a + b, 0), sc = (W - 2 * M) / tot; xs.length = 0; x = R; cols.forEach(w => { const cw = w * sc; xs.push([x - cw, cw]); x -= cw; });
+      c.fillStyle = '#111'; c.fillRect(M, y, W - 2 * M, rh); heads.forEach((hd, k) => txt(hd, xs[k][0] + xs[k][1] / 2, y + rh / 2, { a: 'center', c: GOLDL, w: 700, s: 22 })); y += rh;
+      ls.slice(pg * PER, pg * PER + PER).forEach((l, k) => {
+        const fill = k % 2 ? CREAM : '#fff'; xs.forEach(([cx, cw]) => box(cx, y, cw, rh, fill));
+        txt(pg * PER + k + 1, xs[0][0] + xs[0][1] / 2, y + rh / 2, { a: 'center', c: '#888', ltr: true, s: 20 });
+        txt('ORD-' + l.r.num, xs[1][0] + xs[1][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        txt(l.r.date || '', xs[2][0] + xs[2][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        txt(l.r.desc || '', xs[3][0] + xs[3][1] - 10, y + rh / 2, { max: xs[3][1] - 20, s: 20, c: '#555' });
+        txt(fmt(l.paid), xs[4][0] + xs[4][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        txt(fmt(l.com), xs[5][0] + xs[5][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22, w: 700 });
+        txt(fmt(l.ours), xs[6][0] + xs[6][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        y += rh;
+      });
+      if (pg === pages - 1) {
+        y += 36; const tw = 620, tl = 300;
+        [['عدد الطلبات', t.n, false], ['إجمالي المبيعات', money(t.paid), false], ['المستحق لريمدي (العمولة)', money(t.com), true], ['حصة RAX3D', money(t.ours), false]].forEach(([lab, v, hi]) => {
+          box(M + tw - tl, y, tl, rh, hi ? '#111' : '#F1ECE0'); txt(lab, M + tw - tl / 2, y + rh / 2, { a: 'center', w: 700, c: hi ? GOLDL : INK, s: 22 });
+          box(M, y, tw - tl, rh, hi ? '#111' : '#fff'); txt(v, M + (tw - tl) / 2, y + rh / 2, { a: 'center', w: 700, c: hi ? GOLDL : INK, ltr: true }); y += rh;
+        });
+        y += 70; c.strokeStyle = LINE; c.lineWidth = 2;
+        [[R - 340, 'اعتماد RAX3D'], [M + 20, 'اعتماد ريمدي']].forEach(([sx, lab]) => { c.beginPath(); c.moveTo(sx, y); c.lineTo(sx + 320, y); c.stroke(); txt(lab, sx + 160, y + 30, { a: 'center', s: 22, c: '#777' }); });
+      }
+      c.fillStyle = GOLD; c.fillRect(M, H - 110, W - 2 * M, 5);
+      txt('RAX3D × ريمدي — rax3d.com', W / 2, H - 75, { a: 'center', s: 24, w: 700, c: GOLD });
+      txt('صفحة ' + (pg + 1) + ' من ' + pages, W / 2, H - 40, { a: 'center', s: 20, c: '#777' });
+      const url = cv.toDataURL('image/jpeg', 0.9), bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      jp.push({ bytes, w: cv.width, h: cv.height, url });
+    }
+    return { blob: imagesToPdf(jp, 595.28, 841.89), preview: jp[0].url, previews: jp.map(x => x.url) };
+  });
+}
+function remedyShowPdf(d, m) {
+  const t = remSum(d.by[m] || []);
+  openFileSheet('كشف ريمدي ' + (m === '0000-00' ? '' : monthName(m)), 'عمولة ريمدي ' + fmt(t.com) + ' ريال'); fileCaption = '';
+  remedyPdf(d, m).then(o => fileReady(o.blob, 'RAX3D-Remedy-Statement-' + m + '.pdf', o.preview)).catch(e => { $('fileMsg').textContent = 'تعذّر تجهيز الـ PDF: ' + ((e && e.message) || e); });
+}
 function remedyRender() {
   const box = document.getElementById('remedyBox'); if (!box) return;
   const d = remedyData();
@@ -1881,7 +1947,7 @@ function remedyRender() {
     <table ${tbl}><thead><tr><th ${th}>الطلب</th><th ${th}>التاريخ</th><th ${th}>القطع</th><th ${th}>المدفوع</th><th ${th}>ريمدي</th><th ${th}>لنا</th></tr></thead><tbody>${orows}
     <tr style="font-weight:700"><td colspan="3">المجموع (${t.n})</td><td>${fmt(t.paid)}</td><td>${fmt(t.com)}</td><td>${fmt(t.ours)}</td></tr></tbody></table>
     ${d.voided ? `<div style="font-size:12px">🚫 مستبعد: ${d.voided} طلب ملغى أو مسترد.</div>` : ''}
-    <div class="acts" style="margin-top:8px"><button type="button" class="pdf" data-remcopy="1">📋 نسخ كشف الشهر</button><button type="button" class="pdf" data-remcsv="1">⬇️ تنزيل Excel (كل الأشهر)</button></div>
+    <div class="acts" style="margin-top:8px"><button type="button" class="pdf" data-remcopy="1">📋 نسخ كشف الشهر</button><button type="button" class="pdf" data-rempdf="1">📄 كشف PDF لريمدي (الشهر المحدد)</button><button type="button" class="pdf" data-remcsv="1">⬇️ تنزيل Excel (كل الأشهر)</button></div>
     <div style="font-size:11.5px;margin-top:6px">علامة «سُدّد» تُحفظ على هذا الجهاز فقط. العمولة على سعر القطعة دون التوصيل.</div></div>`;
 }
 document.getElementById('remedyBox').addEventListener('change', e => {
@@ -1893,6 +1959,7 @@ document.getElementById('remedyBox').addEventListener('change', e => {
 document.getElementById('remedyBox').addEventListener('click', e => {
   const d = remedyData();
   if (e.target.closest('[data-remcopy]')) { const tx = remedyText(d, REM_M); try { navigator.clipboard.writeText(tx).then(() => toast('نُسخ كشف ريمدي ✔'), () => toast('تعذّر النسخ')); } catch (_) { toast('تعذّر النسخ'); } }
+  if (e.target.closest('[data-rempdf]')) { remedyShowPdf(d, REM_M); }
   if (e.target.closest('[data-remcsv]')) { const blob = new Blob([remedyCsv(d)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'RAX3D-Remedy-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
 });
 function ordRender() {
