@@ -755,7 +755,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '168';
+const APP_VERSION = '169';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1785,7 +1785,7 @@ async function ordLoad() {
   } catch (e) { document.getElementById('ordSync').textContent = 'تعذّر جلب الطلبات: ' + ((e && e.message) || e); return false; }
 }
 const ordPay = r => r.cod ? '💵 دفع عند الاستلام' : '💳 دفع إلكتروني';
-const ordMode = r => r.mode === 'delivery' || (r.mode == null && !r.cod && Number(r.ship) > 0) ? '🚚 توصيل' : '🤝 استلام مباشر';
+const ordMode = r => r.pickupAt === 'ريمدي' ? '🏪 استلام من فرع ريمدي (بدون توصيل)' : r.mode === 'delivery' || (r.mode == null && !r.cod && Number(r.ship) > 0) ? '🚚 توصيل' : '🤝 استلام مباشر';
 const clampSt = v => Math.max(0, Math.min(4, Math.floor(+v) || 0));
 const ORD_LOC = {};   // مرحلة غيّرتها الآن: تبقى دقيقتين حتى لا تعيدها قراءة الملف المشترك القديمة قبل ما تنكتب
 const ordSt = r => {   // المرحلة: تغيير حديث ← الملف المشترك (طلبات المتجر) ← الفاتورة نفسها ← بلا مرحلة: أقدم من 10 أيام = «تم التسليم» (نفس ما يراه العميل في المتجر)
