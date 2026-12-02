@@ -1,0 +1,6 @@
+
+# private memory lives in the private data repo, never here (owner 12-02)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+handoff.md
