@@ -759,7 +759,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '170';
+const APP_VERSION = '171';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1858,7 +1858,7 @@ function ordCard(r, bal) {
     <div class="meta"><span><b dir="ltr" style="color:var(--gold-t)">ORD-${N}</b> &nbsp; ${esc(r.date || '')}${r.phone ? ' &nbsp; <a href="tel:' + esc(r.phone) + '" dir="ltr">' + esc(r.phone) + '</a>' : ''}${r.code ? ' &nbsp; <span dir="ltr">' + esc(r.code) + '</span>' : ''}</span></div>
     ${pay ? `<div class="hint" style="margin:6px 0 0">${pay}</div>` : ''}
     ${live ? `<div class="ostp${st === 4 ? ' done' : ''}"><span class="bar5">${[0, 1, 2, 3, 4].map(i => `<i${i <= st ? ' class="on"' : ''}></i>`).join('')}</span><span>${esc(STAGES[st])}</span></div>` : ''}
-    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button></div>
+    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${wa && !pend && rvItems(r).length ? `<button type="button" class="pdf" data-orv="${N}">⭐ اطلب تقييم المنتج</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button></div>
     ${live ? `<div class="mk"><label class="ostg">📦 مرحلة الطلب (للعميل في المتجر) <select data-stg data-key="${K}" data-num="${N}">${STAGES.map((n, i) => `<option value="${i}"${st === i ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div><div class="adm mk">${prn}${marks}${gift}</div>` : ''}
   </div>`;
 }
@@ -1868,12 +1868,15 @@ function ordRender() {
   SPM = spendByPhone(DATA.log);
   const all = ordAll(), live = all.filter(isLive), c = [0, 0, 0, 0, 0]; live.forEach(r => { c[ordSt(r)]++; });
   const canc = all.length - live.length; if (ORD_F === 9 && !canc) ORD_F = -1;
-  document.getElementById('ordFilter').innerHTML = [['الكل', all.length, -1]].concat(STAGES.map((n, i) => [n, c[i], i]), canc ? [['🚫 ملغاة', canc, 9]] : []).map(([n, k, i]) => `<button type="button" data-of="${i}" class="${ORD_F === i ? 'save' : 'ghost'}">${esc(n)}<b>${k}</b></button>`).join('');
+  const lv = live.filter(r => !r._pending), npaid = lv.filter(r => r.paid).length, nunp = lv.length - npaid;   // فلتر «دفع العميل» (علامة 💰 على الفاتورة)
+  document.getElementById('ordFilter').innerHTML = [['الكل', all.length, -1]].concat(STAGES.map((n, i) => [n, c[i], i]), canc ? [['🚫 ملغاة', canc, 9]] : [], [['💰 دفع العميل', npaid, 10], ['⏳ لم يدفع', nunp, 11]]).map(([n, k, i]) => `<button type="button" data-of="${i}" class="${ORD_F === i ? 'save' : 'ghost'}${i >= 10 ? ' adm' : ''}">${esc(n)}<b>${k}</b></button>`).join('');
   const q = document.getElementById('q').value.trim().toLowerCase(), oq = document.getElementById('oq').value.replace(/[^0-9]/g, '');
   const rows = all.filter(r => {
     if (acctOnly && (r._pending || !(isLive(r) && !r.acct))) return false;
     if (oq) return String(r.num) === oq;
     if (q) return ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '') + ' ' + (r.code || '')).toLowerCase().includes(q);
+    if (ORD_F === 10) return isLive(r) && !r._pending && !!r.paid;
+    if (ORD_F === 11) return isLive(r) && !r._pending && !r.paid;
     return ORD_F < 0 || (ORD_F === 9 ? !isLive(r) : isLive(r) && ordSt(r) === ORD_F);
   });
   const adminRole = DATA.role === 'admin', db = adminRole ? loadDb() : null, bals = {}, cnt = {}, sale = rows.filter(isLive).reduce((a, r) => a + (Number(r.total) || 0), 0);
@@ -1923,6 +1926,11 @@ document.getElementById('ordList').addEventListener('click', e => {
     return;
   }
   const d = e.target.closest('[data-dl]'); if (d) { if (d.dataset.pend) { toast('الفاتورة لم تُستلم بعد: اضغط تحديث ثم أعد المحاولة'); return; } savePdf(d.dataset.num); return; }
+  const rv = e.target.closest('[data-orv]'); if (rv) {
+    const r = ordAll().find(x => String(x.num) === String(rv.dataset.orv)); if (!r) return;
+    const ph = ordWaPhone(r.phone), pl = rvItems(r); if (!ph) { toast('رقم جوال العميل غير صالح لواتساب'); return; } if (!pl.length) { toast('لا توجد قطع في الفاتورة لتقييمها'); return; }
+    window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(rvMsg(r, pl)), '_blank'); toast('فتحنا محادثة العميل ورسالة التقييم جاهزة: اضغط إرسال'); return;
+  }
   const b = e.target.closest('[data-owa]'); if (!b) return;
   const num = b.dataset.owa, r = ordAll().find(x => String(x.num) === String(num)); if (!r) return;
   const url = TRACK_URL(num), ph = ordWaPhone(r.phone); if (!ph) { toast('رقم جوال العميل غير صالح لواتساب'); return; }
@@ -1950,6 +1958,8 @@ const STAGE_WA = [
   n => 'طلبك ORD-' + n + ' جاهز للتسليم 🎉 نتواصل معك لتحديد الاستلام.',
   n => 'تم تسليم طلبك ORD-' + n + ' 💛 شكراً لتعاملك مع RAX3D، ويسعدنا تقييمك لتجربتك معنا ⭐ رأيك يهمنا ويساعدنا نتطور.'
 ];
+const rvItems = r => (r.items || []).slice(0, 6).map((it, i) => ({ n: String(it.desc || '').split(' — ')[0].replace(/^طلب خاص:\s*/, '').trim(), u: 'https://rax3d.com/?rv=' + encodeURIComponent(r.num) + '&i=' + i, g: it.gift })).filter(x => !x.g);   // روابط تقييم القطع (نفس صيغة رسالة التسليم)
+const rvMsg = (r, pl) => 'أهلاً ' + (r.client || '') + '، يسعدنا تقييمك لتجربتك مع طلبك ORD-' + r.num + ' من RAX3D ⭐ رأيك يهمنا ويساعدنا نتطور.\n' + (pl.length > 1 ? 'قيّم كل قطعة من هنا:\n' + pl.map(x => x.n + '\n' + x.u).join('\n') : 'قيّم قطعتك من هنا:\n' + pl[0].u) + '\n(اكتب رقم جوالك فقط ليفتح تقييمك)';
 function stageWaSheet(num, st) {
   const r = ordAll().find(x => String(x.num) === String(num)); if (!r) return;
   const ph = ordWaPhone(r.phone); if (!ph || !STAGE_WA[st]) return;
