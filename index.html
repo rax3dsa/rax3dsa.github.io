@@ -759,7 +759,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '171';
+const APP_VERSION = '172';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1958,8 +1958,9 @@ const STAGE_WA = [
   n => 'طلبك ORD-' + n + ' جاهز للتسليم 🎉 نتواصل معك لتحديد الاستلام.',
   n => 'تم تسليم طلبك ORD-' + n + ' 💛 شكراً لتعاملك مع RAX3D، ويسعدنا تقييمك لتجربتك معنا ⭐ رأيك يهمنا ويساعدنا نتطور.'
 ];
-const rvItems = r => (r.items || []).slice(0, 6).map((it, i) => ({ n: String(it.desc || '').split(' — ')[0].replace(/^طلب خاص:\s*/, '').trim(), u: 'https://rax3d.com/?rv=' + encodeURIComponent(r.num) + '&i=' + i, g: it.gift })).filter(x => !x.g);   // روابط تقييم القطع (نفس صيغة رسالة التسليم)
-const rvMsg = (r, pl) => 'أهلاً ' + (r.client || '') + '، يسعدنا تقييمك لتجربتك مع طلبك ORD-' + r.num + ' من RAX3D ⭐ رأيك يهمنا ويساعدنا نتطور.\n' + (pl.length > 1 ? 'قيّم كل قطعة من هنا:\n' + pl.map(x => x.n + '\n' + x.u).join('\n') : 'قيّم قطعتك من هنا:\n' + pl[0].u) + '\n(اكتب رقم جوالك فقط ليفتح تقييمك)';
+const rvName = d => String(d || '').split(' — ')[0].replace(/^طلب خاص:\s*/, '').trim();
+const rvItems = r => (r.items || []).slice(0, 6).map((it, i) => ({ n: rvName(it.desc) || ((r.items || []).length === 1 ? rvName(r.desc) : '') || 'القطعة ' + (i + 1), u: 'https://rax3d.com/?rv=' + encodeURIComponent(r.num) + '&i=' + i, g: it.gift })).filter(x => !x.g);   // روابط تقييم القطع (نفس صيغة رسالة التسليم)
+const rvMsg = (r, pl) => 'أهلاً ' + (r.client || '') + '، يسعدنا تقييمك لتجربتك مع طلبك ORD-' + r.num + ' من RAX3D ⭐ رأيك يهمنا ويساعدنا نتطور.\n' + (pl.length > 1 ? 'قيّم كل قطعة من هنا:\n' + pl.map(x => x.n + '\n' + x.u).join('\n') : 'قيّم «' + pl[0].n + '» (طلب ORD-' + r.num + ') من هنا:\n' + pl[0].u) + '\n(اكتب رقم جوالك فقط ليفتح تقييمك)';
 function stageWaSheet(num, st) {
   const r = ordAll().find(x => String(x.num) === String(num)); if (!r) return;
   const ph = ordWaPhone(r.phone); if (!ph || !STAGE_WA[st]) return;
