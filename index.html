@@ -759,7 +759,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '172';
+const APP_VERSION = '173';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1803,7 +1803,7 @@ async function renderLoy() {
   document.getElementById('lyReset').onclick = async () => { if (!confirm('ترجيع نصوص البطاقات للافتراضي؟')) return; if (await save(Object.assign({ v: 1, at: new Date().toISOString() }, JSON.parse(JSON.stringify(LOY_DEF))))) renderLoy(); };
 }
 // ===== طلبات الموقع (طلب المالك 11-17): قسم «الطلبات» للدعم الفني ومدخل البيانات معًا. المصدر partner_log.json (الـ worker يضيف كل طلب من الموقع)، والمرحلة في order_stages.json المشترك (يقرأها الـ worker فيراها العميل في المتجر) =====
-let ORD = [], ORD_ST = {}, ORD_F = -1, ORD_OK = false;
+let ORD = [], ORD_ST = {}, ORD_FS = new Set(), ORD_OK = false;   // ORD_FS: مرشّحات متعددة (0-4 مراحل، 9 ملغاة، 10 دفع العميل، 11 لم يدفع، 12 لم يدخل الحساب)
 const ordNum = r => Number(r.num);
 async function ordLoad() {
   const sync = getSync(); if (!sync) { document.getElementById('ordSync').textContent = 'اربط الترقيم المشترك أولاً (الإحصائيات ← الترقيم المشترك) لتظهر الطلبات.'; return false; }
@@ -1831,6 +1831,13 @@ function ordAll() {   // كل الفواتير (الأحدث أولًا) + طل�
   const have = new Set(DATA.log.filter(x => x.online).map(x => Number(x.num)));
   const pend = ORD.filter(r => !have.has(ordNum(r))).map(r => Object.assign({}, r, { _pending: true }));
   return DATA.log.concat(pend).sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0));
+}
+function ordFilterOk(r) {   // مرشّحات متعددة: داخل المجموعة الواحدة «أو»، وبين المجموعات «و» (مراحل/ملغاة، دفع، إدخال الحساب)
+  const F = ORD_FS; if (!F.size) return true; const lv = isLive(r);
+  if ([0, 1, 2, 3, 4, 9].some(k => F.has(k)) && !((F.has(9) && !lv) || (lv && F.has(ordSt(r))))) return false;
+  if ((F.has(10) || F.has(11)) && !(lv && !r._pending && ((F.has(10) && r.paid) || (F.has(11) && !r.paid)))) return false;
+  if (F.has(12) && !(lv && !r._pending && !r.acct)) return false;
+  return true;
 }
 const ordMonth = r => /^\d{4}-\d{2}/.test(String(r.date || '')) ? String(r.date).slice(0, 7) : '';
 function ordCard(r, bal) {
@@ -1867,17 +1874,14 @@ function ordRender() {
   try { renderAcctSum(); } catch (e) {}
   SPM = spendByPhone(DATA.log);
   const all = ordAll(), live = all.filter(isLive), c = [0, 0, 0, 0, 0]; live.forEach(r => { c[ordSt(r)]++; });
-  const canc = all.length - live.length; if (ORD_F === 9 && !canc) ORD_F = -1;
-  const lv = live.filter(r => !r._pending), npaid = lv.filter(r => r.paid).length, nunp = lv.length - npaid;   // فلتر «دفع العميل» (علامة 💰 على الفاتورة)
-  document.getElementById('ordFilter').innerHTML = [['الكل', all.length, -1]].concat(STAGES.map((n, i) => [n, c[i], i]), canc ? [['🚫 ملغاة', canc, 9]] : [], [['💰 دفع العميل', npaid, 10], ['⏳ لم يدفع', nunp, 11]]).map(([n, k, i]) => `<button type="button" data-of="${i}" class="${ORD_F === i ? 'save' : 'ghost'}${i >= 10 ? ' adm' : ''}">${esc(n)}<b>${k}</b></button>`).join('');
+  const canc = all.length - live.length; if (!canc) ORD_FS.delete(9);
+  const lv = live.filter(r => !r._pending), npaid = lv.filter(r => r.paid).length, nunp = lv.length - npaid, nacct = lv.filter(r => !r.acct).length;   // فلتر «دفع العميل» (علامة 💰 على الفاتورة)
+  document.getElementById('ordFilter').innerHTML = [['الكل', all.length, -1]].concat(STAGES.map((n, i) => [n, c[i], i]), canc ? [['🚫 ملغاة', canc, 9]] : [], [['💰 دفع العميل', npaid, 10], ['⏳ لم يدفع', nunp, 11], ['🏦 لم يدخل الحساب', nacct, 12]]).map(([n, k, i]) => `<button type="button" data-of="${i}" class="${(i < 0 ? !ORD_FS.size : ORD_FS.has(i)) ? 'save' : 'ghost'}${i >= 10 ? ' adm' : ''}">${esc(n)}<b>${k}</b></button>`).join('');
   const q = document.getElementById('q').value.trim().toLowerCase(), oq = document.getElementById('oq').value.replace(/[^0-9]/g, '');
   const rows = all.filter(r => {
-    if (acctOnly && (r._pending || !(isLive(r) && !r.acct))) return false;
     if (oq) return String(r.num) === oq;
-    if (q) return ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '') + ' ' + (r.code || '')).toLowerCase().includes(q);
-    if (ORD_F === 10) return isLive(r) && !r._pending && !!r.paid;
-    if (ORD_F === 11) return isLive(r) && !r._pending && !r.paid;
-    return ORD_F < 0 || (ORD_F === 9 ? !isLive(r) : isLive(r) && ordSt(r) === ORD_F);
+    if (q && !((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '') + ' ' + (r.code || '')).toLowerCase().includes(q)) return false;
+    return ordFilterOk(r);
   });
   const adminRole = DATA.role === 'admin', db = adminRole ? loadDb() : null, bals = {}, cnt = {}, sale = rows.filter(isLive).reduce((a, r) => a + (Number(r.total) || 0), 0);
   rows.forEach(r => { const m = ordMonth(r); cnt[m] = (cnt[m] || 0) + 1; });
@@ -1891,7 +1895,7 @@ function ordRender() {
   });
   document.getElementById('ordCount').innerHTML = rows.length ? `يعرض ${shown.length} من ${rows.length} طلب<span class="adm"> · المبيعات ${fmt(sale)} ريال</span>` : '';
   document.getElementById('ordList').innerHTML = rows.length ? html + (rows.length > shown.length ? `<button type="button" class="ghost" data-omore="1" style="margin-bottom:12px">عرض المزيد (${rows.length - shown.length})</button>` : '')
-    : `<div class="empty">${oq ? 'ما فيه طلب برقم ORD-' + esc(oq) : q ? 'لا توجد فاتورة تطابق البحث' : acctOnly ? 'كل الفواتير أُدخلت للحساب ✔' : ORD_F >= 0 ? 'لا طلبات في هذه المرحلة.' : 'لا توجد فواتير بعد. احفظ أول فاتورة من تبويب «فاتورة جديدة».'}</div>`;
+    : `<div class="empty">${oq ? 'ما فيه طلب برقم ORD-' + esc(oq) : q ? 'لا توجد فاتورة تطابق البحث' : ORD_FS.size ? 'لا طلبات تطابق هذه المرشّحات.' : 'لا توجد فواتير بعد. احفظ أول فاتورة من تبويب «فاتورة جديدة».'}</div>`;
   const n0 = ordCounts()[0]; document.getElementById('ordersDot').hidden = !n0; document.getElementById('ordersDot').textContent = n0 || '';
 }
 async function ordSetStage(num, st) {   // يكتب المرحلة في الملف المشترك (كل من المالك ومدخل البيانات)، ولو في سجل المالك الفاتورة نفسها تتحدّث وتنعكس للعميل
@@ -1900,7 +1904,7 @@ async function ordSetStage(num, st) {   // يكتب المرحلة في المل
   ORD_ST[String(num)] = { st: st };
   try { const db = loadDb(); if (db.role === 'admin') { const r = db.log.find(x => Number(x.num) === Number(num)); if (r) { r.stage = st; saveDb(db); publishPointsSoon(); } } } catch (e) {}
 }
-document.getElementById('ordFilter').addEventListener('click', e => { const b = e.target.closest('[data-of]'); if (!b) return; ORD_F = +b.dataset.of; ORD_LIM = 40; ordRender(); });
+document.getElementById('ordFilter').addEventListener('click', e => { const b = e.target.closest('[data-of]'); if (!b) return; const k = +b.dataset.of; if (k < 0) ORD_FS.clear(); else if (ORD_FS.has(k)) ORD_FS.delete(k); else ORD_FS.add(k); ORD_LIM = 40; ordRender(); });
 document.getElementById('q').oninput = () => { ORD_LIM = 40; ordRender(); };
 document.getElementById('oq').oninput = () => { const o = document.getElementById('oq'); o.value = o.value.replace(/[^0-9]/g, ''); ORD_LIM = 40; ordRender(); };
 // أزرار بطاقة الطلب: إرسال للعميل بواتساب برابط المتابعة (للطلبات التي لها جوال صالح)، تعديل، ملصق QR، PDF، وعلامات الدعم الفني
@@ -3170,14 +3174,14 @@ function undoRedeem(id) {
   if ((+d.redeems[i].used || 0) > 0 || d.redeems[i].applied) { toast('ما يمكن التراجع: انطبق على فاتورة'); return; }
   d.redeems.splice(i, 1); saveDb(d); publishPointsSoon(); toast('تم التراجع عن الاستبدال'); try { renderStats(); } catch (e) {}
 }
-let acctOnly = false;   // v112: تصفية الطلبات لعرض الفواتير غير المُدخلة للحساب فقط (زر في ملخص الدعم الفني)
+
 function renderAcctSum() {   // v100: ملخص الدعم الفني فقط — فواتير لم تُدخل للحساب بعد (لا يتأثر بالبحث)
   const el = $('acctSum'); if (!el) return;
   const L = DATA.log.filter(r => isLive(r)), todo = L.filter(r => !r.acct), paid = todo.filter(r => r.paid);
   const sum = a => a.reduce((t, r) => t + (+r.total || 0), 0);
   el.hidden = false;
-  el.innerHTML = `🏦 بانتظار الإدخال للحساب: <b>${todo.length}</b> فاتورة · <b>${fmt(sum(todo))}</b> ريال<br>منها مدفوعة من العميل: ${paid.length} فاتورة · ${fmt(sum(paid))} ريال<br><button type="button" class="pdf" data-acf="1" style="margin-top:8px">${acctOnly ? '✖ إلغاء التصفية (عرض كل الفواتير)' : '📋 عرض هذه الفواتير فقط (' + todo.length + ')'}</button>`;
-  el.onclick = e => { if (e.target.closest('[data-acf]')) { acctOnly = !acctOnly; ORD_LIM = 40; ordRender(); } };
+  el.innerHTML = `🏦 بانتظار الإدخال للحساب: <b>${todo.length}</b> فاتورة · <b>${fmt(sum(todo))}</b> ريال<br>منها مدفوعة من العميل: ${paid.length} فاتورة · ${fmt(sum(paid))} ريال<br><button type="button" class="pdf" data-acf="1" style="margin-top:8px">${ORD_FS.has(12) ? '✖ إلغاء التصفية (عرض كل الفواتير)' : '📋 عرض هذه الفواتير فقط (' + todo.length + ')'}</button>`;
+  el.onclick = e => { if (e.target.closest('[data-acf]')) { if (ORD_FS.has(12)) ORD_FS.delete(12); else ORD_FS.add(12); ORD_LIM = 40; ordRender(); } };
 }
 // v106: «الخصم التلقائي» عن السعر المقترح = المقترح − سعر البيع (داخلي فقط: السجل والإحصائيات، ولا يدخل في الفاتورة المطبوعة ولا يغيّر الإجمالي)
 const gapOf = r => isLive(r) && Number(r.sugg) > 0 ? Math.round((Number(r.sugg) - Number(r.total)) * 100) / 100 : 0;
