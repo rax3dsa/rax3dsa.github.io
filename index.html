@@ -494,7 +494,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
         <div class="loss-sub" id="prnTxt" style="line-height:1.8"></div>
       </div>
     </div>
-<div id="statDash"></div><div id="pollBox"></div>    <div class="tools" style="align-items:flex-end"><div style="flex:1"><label for="repFrom">من تاريخ</label><input type="date" id="repFrom"></div><div style="flex:1"><label for="repTo">إلى تاريخ</label><input type="date" id="repTo"></div></div>
+<div id="statDash"></div><div id="pollBox"></div><div id="loyBox"></div>    <div class="tools" style="align-items:flex-end"><div style="flex:1"><label for="repFrom">من تاريخ</label><input type="date" id="repFrom"></div><div style="flex:1"><label for="repTo">إلى تاريخ</label><input type="date" id="repTo"></div></div>
     <div class="tools"><button class="ghost" id="repBtn" style="width:100%">📈 تحميل تحليل الوضع الكامل (للفترة المحددة)</button></div>    <div id="statList"></div>
     <div id="statPeriods"></div>
   </section>
@@ -759,7 +759,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '168';
+const APP_VERSION = '169';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1775,6 +1775,32 @@ async function renderPoll() {
     if (j && j.ok && j.poll) { const rows = j.poll.opts.map(o => [o, (j.c && j.c[o]) | 0]).sort((a, b) => b[1] - a[1]), tot = rows.reduce((a, x) => a + x[1], 0); now.innerHTML = `<b>${esc(j.poll.title)}</b> (يغلق ${esc(j.poll.end)}) · ${tot} صوت<br>` + rows.map(x => esc(x[0]) + ' <b>' + x[1] + '</b>').join(' · '); }
     else now.textContent = 'لا يوجد تصويت نشط الآن.';
   } catch (e) { document.getElementById('pollNow').textContent = 'تعذّر جلب التصويت الحالي (تأكد من الاتصال).'; }
+}
+// ===== بطاقات الولاء في المتجر (المالك 12-04): نصوص البطاقات الثلاث وفقاعاتها تُحرَّر هنا، وتُحفظ في loyalty.json (المستودع الخاص) ويقرؤها الـ worker (/loyalty) فيعرضها المتجر. حدود النقاط (1000/3000/5000) ثابتة ومن PTS_RULES، لا تُعدَّل من هنا =====
+const LOY_DEF = { cards: [
+  { id: 'disc', on: true, t: 'خصم 10 ريال', s: 'كل 1000 نقطة', l: ['كل 1000 نقطة = خصم 10 ريال على طلبك.', 'تكسب نقطة على كل ريال تدفعه.', 'إذا بلغ رصيدك 1000 نقطة أو أكثر يظهر لك خيار الاستبدال عند إرسال طلبك.'], te: 'SAR 10 off', se: 'Every 1000 points', le: ['Every 1000 points = SAR 10 off your order.', 'You earn 1 point for every riyal you pay.', 'With 1000+ points the redeem option appears when you send your order.'] },
+  { id: 'ship', on: true, t: 'توصيل مجاني', s: 'عند اختيار التوصيل', l: ['3000 نقطة = توصيل مجاني (تُلغى رسوم التوصيل).', 'يظهر الخيار عند اختيارك التوصيل.'], te: 'Free delivery', se: 'When you choose delivery', le: ['3000 points = free delivery (the delivery fee is waived).', 'The option shows when you choose delivery.'] },
+  { id: 'free', on: true, t: 'قطعة مجانية', s: 'بقيمة حتى 250 ريال', l: ['5000 نقطة = قطعة مجانية بقيمة حتى 250 ريال.'], te: 'Free piece', se: 'Worth up to SAR 250', le: ['5000 points = a free piece worth up to SAR 250.'] }],
+  notes: ['تنتهي كل نقطة بعد 12 شهراً من تاريخ كسبها.', 'النقاط لا تُستبدل بمبالغ مالية.'], ne: ['Each point expires 12 months after it is earned.', 'Points cannot be exchanged for money.'] };
+async function renderLoy() {
+  const box = document.getElementById('loyBox'); if (!box) return;
+  const sync = getSync(); let cfg = LOY_DEF;
+  if (sync) { try { const r = await readJson(sync, 'loyalty.json', null); if (r.data && Array.isArray(r.data.cards)) cfg = r.data; } catch (e) {} }
+  const cd = id => (cfg.cards || []).find(x => x && x.id === id) || LOY_DEF.cards.find(x => x.id === id), nm = { disc: 'البطاقة الأولى: ' + PTS_RULES.discPts + ' نقطة', ship: 'البطاقة الثانية: ' + PTS_RULES.shipPts + ' نقطة', free: 'البطاقة الثالثة: ' + PTS_RULES.freePts + ' نقطة' }, ta = (id, v, r) => `<textarea id="${id}" rows="${r}" style="width:100%">${esc((v || []).join('\n'))}</textarea>`;
+  box.innerHTML = `<div class="period"><h3>💳 بطاقات الولاء في المتجر</h3><p class="hint" style="margin:0 0 8px">عدّل نص كل بطاقة وفقاعتها (سطر لكل نقطة). عدد النقاط للاستبدال ثابت ولا يتغير من هنا. يظهر التعديل في المتجر خلال دقيقة.</p>
+    ${LOY_DEF.cards.map(d => { const c = cd(d.id); return `<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px" data-lc="${d.id}"><label style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" class="lcOn" ${c.on === false ? '' : 'checked'} style="width:auto"> <b>${nm[d.id]}</b> (إظهار)</label>
+      <label>العنوان</label><input class="lcT" maxlength="60" value="${esc(c.t)}"><label>السطر الصغير</label><input class="lcS" maxlength="80" value="${esc(c.s)}"><label>تفاصيل الفقاعة (سطر لكل نقطة)</label>${ta('lcL' + d.id, c.l, 4).replace('<textarea', '<textarea class="lcL"')}
+      <label>English title</label><input class="lcTe" maxlength="60" dir="ltr" value="${esc(c.te || '')}"><label>English sub</label><input class="lcSe" maxlength="80" dir="ltr" value="${esc(c.se || '')}"><label>English details (one per line)</label>${ta('lcLe' + d.id, c.le, 3).replace('<textarea', '<textarea dir="ltr" class="lcLe"')}</div>`; }).join('')}
+    <label>ملاحظات عامة (تظهر أسفل البطاقات وفي كل فقاعة، سطر لكل ملاحظة)</label>${ta('lyN', cfg.notes, 3)}<label>English notes</label>${ta('lyNe', cfg.ne, 3).replace('<textarea', '<textarea dir="ltr"')}
+    <div class="tools"><button class="save" id="lyGo" style="flex:1">💾 نشر في المتجر</button><button class="ghost" id="lyReset" style="flex:1">↩️ الافتراضي</button></div><div class="hint" id="lyMsg"></div></div>`;
+  const msg = t => { document.getElementById('lyMsg').textContent = t; }, lines = el => el.value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8);
+  const save = async data => { const sy = getSync(); if (!sy) return msg('اربط الترقيم المشترك أولاً (الإحصائيات ← الترقيم المشترك).'); try { await updateJson(sy, 'loyalty.json', null, () => data, 'بطاقات الولاء'); msg('✔ نُشر، يظهر في المتجر خلال دقيقة.'); return true; } catch (e) { msg('تعذّر النشر: ' + ((e && e.message) || e)); } };
+  document.getElementById('lyGo').onclick = () => {
+    const cards = [...box.querySelectorAll('[data-lc]')].map(el => ({ id: el.dataset.lc, on: el.querySelector('.lcOn').checked, t: el.querySelector('.lcT').value.trim().slice(0, 60), s: el.querySelector('.lcS').value.trim().slice(0, 80), l: lines(el.querySelector('.lcL')), te: el.querySelector('.lcTe').value.trim().slice(0, 60), se: el.querySelector('.lcSe').value.trim().slice(0, 80), le: lines(el.querySelector('.lcLe')) }));
+    if (cards.some(c => !c.t)) return msg('اكتب عنوانًا لكل بطاقة.'); if (!cards.some(c => c.on)) return msg('أبقِ بطاقة واحدة على الأقل ظاهرة.');
+    save({ v: 1, cards, notes: lines(document.getElementById('lyN')), ne: lines(document.getElementById('lyNe')), at: new Date().toISOString() });
+  };
+  document.getElementById('lyReset').onclick = async () => { if (!confirm('ترجيع نصوص البطاقات للافتراضي؟')) return; if (await save(Object.assign({ v: 1, at: new Date().toISOString() }, JSON.parse(JSON.stringify(LOY_DEF))))) renderLoy(); };
 }
 // ===== طلبات الموقع (طلب المالك 11-17): قسم «الطلبات» للدعم الفني ومدخل البيانات معًا. المصدر partner_log.json (الـ worker يضيف كل طلب من الموقع)، والمرحلة في order_stages.json المشترك (يقرأها الـ worker فيراها العميل في المتجر) =====
 let ORD = [], ORD_ST = {}, ORD_F = -1, ORD_OK = false;
@@ -3227,6 +3253,7 @@ function renderStats() {
   ];
   try { $('statDash').innerHTML = dashHtml(); } catch (e) { $('statDash').innerHTML = ''; }
   try { renderPoll(); } catch (e) {}
+  try { renderLoy(); } catch (e) {}
   $('statList').innerHTML = statsChartHtml();
   $('statPeriods').innerHTML = periods.map(([name, f]) => {
     const rs = DATA.log.filter(r => isLive(r) && f(r)), s = k => rs.reduce((a, r) => a + r[k], 0);
