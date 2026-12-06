@@ -369,7 +369,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
   <section id="log">
     <h2 style="margin:6px 0 2px;font-size:20px">📒 السجل</h2>
     <div class="hint" style="margin-bottom:8px;font-size:12px">أرشيف الفواتير للقراءة فقط. الإدارة والمتابعة من تبويب «الطلبات».</div>
-    <div class="tools adm"><button class="ghost" id="dlLog">⬇️ سجل الفواتير (Excel)</button><button class="ghost" id="backupBtn">📦 نسخة احتياطية</button></div>
+    <div class="tools adm"><button class="ghost" id="dlLog">⬇️ سجل الفواتير (Excel)</button><button class="ghost" id="dlRem">💾 حفظ سجل Remedy (Excel)</button><button class="ghost" id="backupBtn">📦 نسخة احتياطية</button></div>
     <div class="ofl" id="logSc" style="margin:0 0 8px"></div>
     <input class="search" id="lq" placeholder="ابحث برقم الفاتورة أو اسم العميل أو الجوال">
     <div class="ocnt" id="logCount"></div>
@@ -559,6 +559,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
       <h3>🏷 رابط NFC</h3>
       <p class="hint" style="margin:0 0 8px">الرابط المكتوب على استيكر NFC (تفتح صفحة RAX3D للعميل):</p>
       <div class="nfcrow"><span id="nfcLinkTxt" dir="ltr"></span><button class="ghost" id="nfcLinkCp" type="button">📋 نسخ</button><button class="ghost" id="nfcLinkOp" type="button">🔗 فتح</button></div>
+      <p class="hint" style="margin:12px 0 8px">رابط صفحة Remedy (يُكتب على استيكر NFC ويُطبع باركودًا للعميل، لا تنشره):</p>
+      <div class="nfcrow"><span id="nfcRemTxt" dir="ltr"></span><button class="ghost" id="nfcRemCp" type="button">📋 نسخ</button><button class="ghost" id="nfcRemOp" type="button">🔗 فتح</button></div>
       <p class="hint" style="margin:12px 0 8px">لكتابة الرابط على الاستيكر حمّل تطبيق NFC Tools (مجاني):</p>
       <div class="nfcrow"><span id="nfcAppTxt" dir="ltr"></span><button class="ghost" id="nfcAppCp" type="button">📋 نسخ</button><button class="ghost" id="nfcAppOp" type="button">⬇️ تحميل</button></div>
     </div>
@@ -762,12 +764,12 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '176';
+const APP_VERSION = '177';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
 const DEF_SETTINGS = { spool: 115, spoolW: 1000, run: 1.15, waste: 0.1, pack: 2.3, multSet: 3.5, multOne: 4.5, payFee: 3.2, payFix: 1.2, printer: 5521.74, printerLife: 4000, watt: 150, kwh: 0.18, goalStart: 10000, bankName: 'مصرف الراجحي', bankHolder: '', bankIban: '', nfcLink: 'https://rax3d.com/links', nfcApp: 'https://apps.apple.com/sa/app/nfc-tools/id1252962749' };
-const STR_SET = ['bankName', 'bankHolder', 'bankIban', 'nfcLink', 'nfcApp'];   // إعدادات نصية (بيانات التحويل البنكي في الفاتورة)
+const STR_SET = ['bankName', 'bankHolder', 'bankIban', 'nfcLink', 'nfcApp', 'nfcRem'];   // إعدادات نصية (بيانات التحويل البنكي في الفاتورة)
 function ibanOk(v) { v = String(v || '').replace(/\s+/g, '').toUpperCase(); if (!/^SA\d{22}$/.test(v)) return false; const r = v.slice(4) + v.slice(0, 4); let m = 0; for (const ch of r) m = (m * (/\d/.test(ch) ? 10 : 100) + (/\d/.test(ch) ? +ch : ch.charCodeAt(0) - 55)) % 97; return m === 1; }
 // v76: فواتير محفوظة قبل حقل اللون: اللون المكتوب بعد اسم القطعة (« — أسود ») ينتقل لحقل اللون، والوصف الملخّص يتحدث
 function migrateColors(d) {
@@ -1421,7 +1423,7 @@ const API = {
     if (!(db.settings.printerLife > 0)) db.settings.printerLife = DEF_SETTINGS.printerLife;
     if (d.bankIban !== undefined) { const iv = String(d.bankIban).replace(/\s+/g, '').toUpperCase(); if (iv && !ibanOk(iv)) throw new Error('رقم الآيبان غير صحيح (SA + 22 رقم)'); db.settings.bankIban = iv; }
     ['bankName', 'bankHolder'].forEach(k => { if (d[k] !== undefined) db.settings[k] = String(d[k]).trim().slice(0, 80); });
-    ['nfcLink', 'nfcApp'].forEach(k => { if (d[k] !== undefined) { const u = String(d[k]).trim().slice(0, 200); if (u && !/^https:\/\/[^\s]+$/i.test(u)) throw new Error('الرابط لازم يبدأ بـ https://'); db.settings[k] = u || DEF_SETTINGS[k]; } });
+    ['nfcLink', 'nfcApp', 'nfcRem'].forEach(k => { if (d[k] !== undefined) { const u = String(d[k]).trim().slice(0, 200); if (u && !/^https:\/\/[^\s]+$/i.test(u)) throw new Error('الرابط لازم يبدأ بـ https://'); db.settings[k] = u || DEF_SETTINGS[k] || ''; } });
     if (+d.nextNum > 0) db.nextNum = Math.floor(+d.nextNum);
     saveDb(db); pushSharedSoon(); return true;
   },
@@ -3656,7 +3658,7 @@ function renderLog() {
   if (!DATA) return;
   const q = $('lq').value.trim().toLowerCase(), all = DATA.log.slice().sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0));
   const remN = all.filter(isRem).length;
-  $('logSc').innerHTML = [['all', '🔀 راكس + ريمدي مع بعض', all.length], ['rem', '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span> <small>سجل</small>', remN], ['rax', 'راكس فقط', all.length - remN]].map(([k, n, c]) => `<button type="button" data-lsc="${k}" class="${LOG_SC === k ? 'save' : 'ghost'}">${n}<b>${c}</b></button>`).join('');
+  $('logSc').innerHTML = [['all', '🔀 راكس + ريمدي مع بعض', all.length], ['rem', '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>', remN], ['rax', 'راكس فقط', all.length - remN]].map(([k, n, c]) => `<button type="button" data-lsc="${k}" class="${LOG_SC === k ? 'save' : 'ghost'}">${n}<b>${c}</b></button>`).join('');
   const rows = all.filter(r => (LOG_SC === 'all' || (LOG_SC === 'rem') === isRem(r)) && (!q || ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '')).toLowerCase().includes(q)));
   const shown = rows.slice(0, LOG_LIM), live = rows.filter(isLive), sale = live.reduce((a, r) => a + (Number(r.total) || 0), 0);
   $('logCount').innerHTML = rows.length ? `${rows.length} فاتورة<span class="adm"> · المبيعات ${fmt(sale)} ريال</span>` : '';
@@ -3676,6 +3678,12 @@ function buildLogXlsx(log, title) {
 $('dlLog').onclick = () => {
   if (!DATA) return;
   deliverFile(buildLogXlsx(DATA.log), 'سجل فواتير RAX3D ' + DATA.today + '.xlsx').catch(e => alert('تعذّر الحفظ: ' + ((e && e.message) || e)));
+};
+$('dlRem').onclick = () => {
+  if (!DATA) return;
+  const L = DATA.log.filter(isRem);
+  if (!L.length) return alert('لا توجد طلبات Remedy بعد');
+  deliverFile(buildLogXlsx(L, 'سجل Remedy'), 'سجل Remedy ' + DATA.today + '.xlsx').catch(e => alert('تعذّر الحفظ: ' + ((e && e.message) || e)));
 };
 const sumK = (rs, k) => Math.round(rs.reduce((a, r) => a + (Number(r[k]) || 0), 0) * 100) / 100;
 const statLine = (name, rs) => [name, rs.length, sumK(rs, 'qty'), sumK(rs, 'total'), sumK(rs, 'disc'), sumK(rs, 'profit'), rs.length ? Math.round(sumK(rs, 'total') / rs.length * 100) / 100 : 0];
@@ -3849,10 +3857,10 @@ async function checkMonthly() {   // أول ما ينفتح التطبيق في 
 const SET_FIELDS = [['spool', 'سعر البكرة (ريال)'], ['spoolW', 'وزن البكرة (جم)'], ['run', 'التشغيل للساعة (ريال)'], ['printer', 'سعر الطابعة (ريال)'], ['printerLife', 'عمر الطابعة (ساعة طباعة)'], ['watt', 'استهلاك الطابعة (واط)'], ['kwh', 'سعر الكهرباء (ريال/ك.و.س)'], ['waste', 'الهدر (0.1 = 10%)'],
   ['pack', 'التغليف (ريال)'], ['multOne', 'مضاعف القطعة الواحدة'], ['multSet', 'مضاعف المجموعة والجملة'], ['payFee', 'رسوم الدفع الإلكتروني (% من المبلغ)'], ['payFix', 'رسوم الدفع الثابتة لكل عملية (ريال)'], ['goalStart', 'هدف المبيعات الأول'], ['nextNum', 'رقم الفاتورة القادم'],
   ['bankName', 'اسم البنك (يظهر في الفاتورة)'], ['bankHolder', 'اسم صاحب الحساب (المستفيد)'], ['bankIban', 'رقم الآيبان IBAN'],
-  ['nfcLink', 'رابط NFC (المكتوب على الاستيكر)'], ['nfcApp', 'رابط تطبيق NFC Tools (للتحميل)']];
-function nfcUrls() { const S0 = (DATA && DATA.settings) || {}; return { link: S0.nfcLink || DEF_SETTINGS.nfcLink, app: S0.nfcApp || DEF_SETTINGS.nfcApp }; }
-function renderNfc() { const u = nfcUrls(); if ($('nfcLinkTxt')) { $('nfcLinkTxt').textContent = u.link; $('nfcAppTxt').textContent = u.app; } }
-[['nfcLink', 'link'], ['nfcApp', 'app']].forEach(([id, k]) => {
+  ['nfcLink', 'رابط NFC (المكتوب على الاستيكر)'], ['nfcApp', 'رابط تطبيق NFC Tools (للتحميل)'], ['nfcRem', 'رابط صفحة Remedy (باركود وNFC)']];
+function nfcUrls() { const S0 = (DATA && DATA.settings) || {}; return { link: S0.nfcLink || DEF_SETTINGS.nfcLink, app: S0.nfcApp || DEF_SETTINGS.nfcApp, rem: S0.nfcRem || '' }; }
+function renderNfc() { const u = nfcUrls(); if ($('nfcLinkTxt')) { $('nfcLinkTxt').textContent = u.link; $('nfcAppTxt').textContent = u.app; $('nfcRemTxt').textContent = u.rem || 'لم يُدخل بعد: ضعه في الإعدادات (رابط صفحة Remedy)'; } }
+[['nfcLink', 'link'], ['nfcApp', 'app'], ['nfcRem', 'rem']].forEach(([id, k]) => {
   $(id + 'Cp').onclick = () => { const t = nfcUrls()[k]; Promise.resolve().then(() => navigator.clipboard.writeText(t)).then(() => toast('تم النسخ ✔'), () => { try { prompt('انسخ الرابط:', t); } catch (e) {} }); };
   $(id + 'Op').onclick = () => { window.open(nfcUrls()[k], '_blank', 'noopener'); };
 });
