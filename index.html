@@ -756,7 +756,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '172';
+const APP_VERSION = '173';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1855,6 +1855,7 @@ function remLines(rows) {   // كل طلب سليم: العمولة تُقرَّ
   return rows.filter(isLive).map(r => { const paid = r2(r.rmdTotal != null ? Number(r.rmdTotal) || 0 : Number(r.total) || 0), com = r2(paid * REMEDY_RATE); return { r, paid, com, ours: r2(paid - com) }; });
 }
 const remSum = ls => ls.reduce((a, x) => ({ n: a.n + 1, paid: r2(a.paid + x.paid), com: r2(a.com + x.com), ours: r2(a.ours + x.ours) }), { n: 0, paid: 0, com: 0, ours: 0 });
+const remSplit = ls => ({ c: remSum(ls.filter(x => x.r.cod)), g: remSum(ls.filter(x => !x.r.cod)) });   // كاش (دفع عند الاستلام) مقابل بوابة
 function remedyData() {
   const rows = ordAll().filter(r => r.src === 'REMEDY' && !r._pending), ls = remLines(rows), by = {};
   ls.forEach(x => { const m = ordMonth(x.r) || '0000-00'; (by[m] = by[m] || []).push(x); });
@@ -1864,8 +1865,8 @@ function remedyData() {
 function remedyText(d, m) {
   const ls = (d.by[m] || []).slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)), t = remSum(ls);
   return '🤝 كشف ريمدي — ' + (m === '0000-00' ? 'بدون تاريخ' : monthName(m)) + '\nRAX3D × ريمدي (العمولة 25% من سعر البيع بعد الخصم، شاملة الضريبة)\n\n'
-    + ls.map(x => 'ORD-' + x.r.num + ' · ' + (x.r.date || '') + ' · ' + fmt(x.paid) + ' ← ريمدي ' + fmt(x.com) + ' · RAX3D ' + fmt(x.ours)).join('\n')
-    + '\n\nالمجموع (' + t.n + ' طلب): المبيعات ' + fmt(t.paid) + ' ريال\nعمولة ريمدي 25%: ' + fmt(t.com) + ' ريال\nلـ RAX3D: ' + fmt(t.ours) + ' ريال';
+    + ls.map(x => 'ORD-' + x.r.num + (x.r.cod ? ' · كاش' : ' · بوابة') + ' · ' + (x.r.date || '') + ' · ' + fmt(x.paid) + ' ← ريمدي ' + fmt(x.com) + ' · RAX3D ' + fmt(x.ours)).join('\n')
+    + '\n\nمنها: بوابة ' + remSplit(ls).g.n + ' طلب (عمولة ' + fmt(remSplit(ls).g.com) + ') · كاش ' + remSplit(ls).c.n + ' طلب (عمولة ' + fmt(remSplit(ls).c.com) + ')\n\nالمجموع (' + t.n + ' طلب): المبيعات ' + fmt(t.paid) + ' ريال\nعمولة ريمدي 25%: ' + fmt(t.com) + ' ريال\nلـ RAX3D: ' + fmt(t.ours) + ' ريال';
 }
 function remedyCsv(d) {
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', out = [['الشهر', 'رقم الطلب', 'التاريخ', 'الوصف', 'المبلغ المدفوع', 'عمولة ريمدي 25%', 'لـ RAX3D'].map(q).join(',')];
@@ -1948,7 +1949,7 @@ function remedyRender() {
   const owe = remSum(d.months.filter(m => !paidM[m]).reduce((a, m) => a.concat(d.by[m]), [])), done = r2(all.com - owe.com);
   const sel = d.by[REM_M], t = remSum(sel);
   const mrows = d.months.map(m => { const x = remSum(d.by[m]); return `<tr><td>${m === '0000-00' ? 'بدون تاريخ' : esc(monthName(m))}</td><td>${x.n}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td><td><label><input type="checkbox" data-rpd="${m}"${paidM[m] ? ' checked' : ''}> سُدّد</label></td></tr>`; }).join('');
-  const orows = sel.slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).map(x => `<tr><td dir="ltr">ORD-${esc(String(x.r.num))}</td><td>${esc(x.r.date || '')}</td><td style="text-align:right">${esc(String(x.r.desc || '').slice(0, 60))}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td></tr>`).join('');
+  const orows = sel.slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).map(x => `<tr><td dir="ltr">ORD-${esc(String(x.r.num))}</td><td>${esc(x.r.date || '')}</td><td style="text-align:right">${x.r.cod ? '💵 ' : '💳 '}${esc(String(x.r.desc || '').slice(0, 60))}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td></tr>`).join('');
   const th = 'style="text-align:center;padding:4px 6px;border-bottom:1px solid var(--line);color:var(--mute);font-weight:600"';
   const tbl = 'style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:center;margin:6px 0"';
   box.innerHTML = `<div class="acctsum">🤝 <b>كشف ريمدي</b> (عمولته 25% من سعر البيع بعد الخصم، شاملة الضريبة)
@@ -1958,6 +1959,7 @@ function remedyRender() {
     <label style="display:block;margin-top:8px">تفاصيل شهر: <select id="remM">${d.months.map(m => `<option value="${m}"${m === REM_M ? ' selected' : ''}>${m === '0000-00' ? 'بدون تاريخ' : esc(monthName(m))}</option>`).join('')}</select></label>
     <table ${tbl}><thead><tr><th ${th}>الطلب</th><th ${th}>التاريخ</th><th ${th}>القطع</th><th ${th}>المدفوع</th><th ${th}>ريمدي</th><th ${th}>لنا</th></tr></thead><tbody>${orows}
     <tr style="font-weight:700"><td colspan="3">المجموع (${t.n})</td><td>${fmt(t.paid)}</td><td>${fmt(t.com)}</td><td>${fmt(t.ours)}</td></tr></tbody></table>
+    ${(() => { const q = remSplit(sel); return `<div style="font-size:12.5px;margin:4px 0">💳 بوابة: ${q.g.n} طلب، مبيعات ${fmt(q.g.paid)}، عمولة ريمدي <b>${fmt(q.g.com)}</b> · 💵 كاش: ${q.c.n} طلب، مبيعات ${fmt(q.c.paid)}، عمولة ريمدي <b>${fmt(q.c.com)}</b></div>`; })()}
     ${d.voided ? `<div style="font-size:12px">🚫 مستبعد: ${d.voided} طلب ملغى أو مسترد.</div>` : ''}
     <div class="acts" style="margin-top:8px"><button type="button" class="pdf" data-remcopy="1">📋 نسخ كشف الشهر</button><button type="button" class="pdf" data-rempdf="1">📄 كشف PDF لريمدي (الشهر المحدد)</button><button type="button" class="pdf" data-remcsv="1">⬇️ تنزيل Excel (كل الأشهر)</button></div>
     <div style="font-size:11.5px;margin-top:6px">علامة «سُدّد» تُحفظ على هذا الجهاز فقط. العمولة على سعر القطعة دون التوصيل.</div></div>`;
