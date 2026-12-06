@@ -209,6 +209,7 @@ input[type=number],input[data-num]{direction:ltr;text-align:center}
 #pinErr{color:var(--bad);margin:0 0 14px;min-height:22px}
 .logout{border:0;background:none;color:var(--mute);font-size:12px;padding:0;margin-top:4px;cursor:pointer;text-decoration:underline}
 @media (prefers-reduced-motion:no-preference){.sheet .box{animation:up .25s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}
+.rlg{display:inline-flex;align-items:center;background:#f6f2dc;border-radius:8px;padding:2px 7px;vertical-align:middle}.rlg img{height:16px;width:auto;display:block}
 </style>
 <style>.tools{display:flex;gap:8px;margin-bottom:12px}
 .tools .ghost{padding:11px;font-size:15px}
@@ -761,7 +762,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '175';
+const APP_VERSION = '176';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1848,7 +1849,7 @@ function ordCard(r, bal) {
   const bad = 'style="color:var(--bad);border-color:var(--bad)"';
   const tags = tierTag(r)
     + (r.online ? '<span class="tag p">' + (r.cod ? '🚚 المتجر · عند الاستلام' : '🛒 المتجر') + '</span>' : r.by === 'partner' ? '<span class="tag p">📝 مدخل البيانات</span>' : '')
-    + (r.src === 'REMEDY' ? '<span class="tag p">🤝 ريمدي '+'<img src="remedy-logo.png" alt="ريمدي" style="height:16px;vertical-align:middle;margin-inline-start:4px">'+'</span>' : '')
+    + (r.src === 'REMEDY' ? '<span class="tag p">'+'<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>'+'</span>' : '')
     + (pend ? '<span class="tag">⏳ لم تُستلم كفاتورة بعد</span>' : '')
     + (r.edited ? '<span class="tag">معدّلة</span>' : '')
     + (loss ? `<span class="tag" ${bad}>⚠️ بيعت بأقل من التكلفة ${fmt(-r.profit)} ريال</span>` : '')
@@ -2027,7 +2028,7 @@ function ordRender() {
   const canc = all.length - live.length; if (!canc) ORD_FS.delete(9);
   const lv = live.filter(r => !r._pending), npaid = lv.filter(r => r.paid).length, nunp = lv.length - npaid, nacct = lv.filter(r => !r.acct).length;   // فلتر «دفع العميل» (علامة 💰 على الفاتورة)
   document.getElementById('ordFilter').innerHTML = [['الكل', all.length, -1]].concat(STAGES.map((n, i) => [n, c[i], i]), canc ? [['🚫 ملغاة', canc, 9]] : [], [['💰 دفع العميل', npaid, 10], ['⏳ لم يدفع', nunp, 11], ['🏦 لم يدخل الحساب', nacct, 12]]).map(([n, k, i]) => `<button type="button" data-of="${i}" class="${(i < 0 ? !ORD_FS.size : ORD_FS.has(i)) ? 'save' : 'ghost'}${i >= 10 ? ' adm' : ''}">${esc(n)}<b>${k}</b></button>`).join('')
-    + `<button type="button" data-orem="1" class="${ORD_REM ? 'save' : 'ghost'}">🤝 ريمدي<b>${all.filter(isRem).length}</b></button>`;
+    + `<button type="button" data-orem="1" class="${ORD_REM ? 'save' : 'ghost'}"><span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span><b>${all.filter(isRem).length}</b></button>`;
   const q = document.getElementById('q').value.trim().toLowerCase(), oq = document.getElementById('oq').value.replace(/[^0-9]/g, '');
   const rows = all.filter(r => {
     if (ORD_REM && !isRem(r)) return false;
@@ -3655,11 +3656,11 @@ function renderLog() {
   if (!DATA) return;
   const q = $('lq').value.trim().toLowerCase(), all = DATA.log.slice().sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0));
   const remN = all.filter(isRem).length;
-  $('logSc').innerHTML = [['all', '🔀 راكس + ريمدي مع بعض', all.length], ['rem', '🤝 سجل ريمدي', remN], ['rax', 'راكس فقط', all.length - remN]].map(([k, n, c]) => `<button type="button" data-lsc="${k}" class="${LOG_SC === k ? 'save' : 'ghost'}">${n}<b>${c}</b></button>`).join('');
+  $('logSc').innerHTML = [['all', '🔀 راكس + ريمدي مع بعض', all.length], ['rem', '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span> <small>سجل</small>', remN], ['rax', 'راكس فقط', all.length - remN]].map(([k, n, c]) => `<button type="button" data-lsc="${k}" class="${LOG_SC === k ? 'save' : 'ghost'}">${n}<b>${c}</b></button>`).join('');
   const rows = all.filter(r => (LOG_SC === 'all' || (LOG_SC === 'rem') === isRem(r)) && (!q || ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '')).toLowerCase().includes(q)));
   const shown = rows.slice(0, LOG_LIM), live = rows.filter(isLive), sale = live.reduce((a, r) => a + (Number(r.total) || 0), 0);
   $('logCount').innerHTML = rows.length ? `${rows.length} فاتورة<span class="adm"> · المبيعات ${fmt(sale)} ريال</span>` : '';
-  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isRem(r) ? ' <img src="remedy-logo.png" alt="ريمدي" style="height:16px;vertical-align:middle">' : ''}${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${esc(r.desc || '')}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button></div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
+  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isRem(r) ? ' <span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>' : ''}${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${esc(r.desc || '')}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button></div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
     : '<div class="empty">' + (q ? 'لا توجد فاتورة تطابق البحث' : 'لا توجد فواتير بعد.') + '</div>';
 }
 $('logSc').addEventListener('click', e => { const b = e.target.closest('[data-lsc]'); if (!b) return; LOG_SC = b.dataset.lsc; LOG_LIM = 60; renderLog(); });
