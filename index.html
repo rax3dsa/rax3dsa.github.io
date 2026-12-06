@@ -372,6 +372,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <div class="adm" id="remedyBox"></div>
     <div class="adm" id="remAnnex"></div>
     <div class="adm" id="remInv"></div>
+    <div class="adm" id="remMore"></div>
     <div class="acctsum adm" style="margin:8px 0">🤝 <b>الطلبات الخاصة (بند 2.5)</b><div style="font-size:12.5px;margin-top:4px">لو زبون طلب قطعة خاصة عن طريق رابط ريمدي أو كود REMEDY أو تواصل معنا من رفّ ريمدي: افتح الفاتورة في «الطلبات» وفعّل <b>«🤝 طلب خاص من ريمدي (بند 2.5)»</b> فتنحسب من مبيعات ريمدي وعليها العمولة تلقائيًا، وتظهر في الكشف بوسم «خاص».</div></div>
     <div class="ocnt" id="remCount"></div>
     <div id="remList"></div>
@@ -784,7 +785,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '186';
+const APP_VERSION = '187';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1967,7 +1968,7 @@ function remedyPdf(d, m) {
       if (rlogo) { const rw = Math.min(380, lh * rlogo.width / rlogo.height); c.drawImage(rlogo, M, 60 + (lh - rw * rlogo.height / rlogo.width) / 2, rw, rw * rlogo.height / rlogo.width); } else txt('ريمدي · Remedy', M, 115, { a: 'left', s: 50, w: 700, c: '#2f4a2f' });
       txt('×', W / 2, 115, { a: 'center', s: 60, w: 700, c: GOLD });
       c.fillStyle = GOLD; c.fillRect(M, 205, W - 2 * M, 5);
-      txt('كشف مبيعات ريمدي', W / 2, 262, { s: 44, w: 700, c: GOLD, a: 'center' });
+      txt('كشف مبيعات ريمدي (نسخة مطابقة، ليست فاتورة العمولة)', W / 2, 262, { s: 38, w: 700, c: GOLD, a: 'center' });
       txt(mname, W / 2, 312, { s: 32, w: 700, a: 'center' });
       c.fillStyle = '#FFF6DC'; c.fillRect(M, 345, W - 2 * M, 50); c.strokeStyle = GOLD; c.lineWidth = 2; c.strokeRect(M, 345, W - 2 * M, 50);
       txt('عمولة ريمدي ' + (REMEDY_RATE * 100) + '% من سعر القطعة دون التوصيل، شاملة الضريبة، على المبلغ المدفوع فعلًا بعد الخصم', W / 2, 370, { a: 'center', s: 22, w: 700, c: GOLD });
@@ -2052,7 +2053,7 @@ function remAnLocal() { try { const v = JSON.parse(localStorage.getItem(REM_AN_K
 async function remAnLoad() {
   REM_AN = remAnLocal(); const sync = getSync();
   if (sync) { try { const c = await readJson(sync, 'remedy_annex.json', { v: 1, rows: [], inv: {} }); if (c.data && Array.isArray(c.data.rows)) { REM_AN = Object.assign({ inv: {} }, c.data); try { localStorage.setItem(REM_AN_KEY, JSON.stringify(REM_AN)); } catch (e) {} } } catch (e) {} }
-  remAnRender(); remInvRender();
+  remAnRender(); remInvRender(); try { remMoreRender(); } catch (e) {}
 }
 async function remAnSave(fn) {
   REM_AN = remAnLocal(); if (!REM_AN.inv) REM_AN.inv = {}; fn(REM_AN); try { localStorage.setItem(REM_AN_KEY, JSON.stringify(REM_AN)); } catch (e) {} remAnRender();
@@ -2182,11 +2183,54 @@ document.getElementById('remInv').addEventListener('click', e => {
   const sv = { rows, rep: { sales: document.getElementById('riSales').value.trim(), orders: document.getElementById('riOrders').value.trim() }, note: document.getElementById('riNote').value.trim().slice(0, 200), at: todayStr() };
   remAnSave(d0 => { d0.inv[m] = sv; }).then(() => { remInvRender(); toast('حُفظ جرد ' + m); });
 });
+
+// ===== بنود 6.4 و5.1 و8.2 من اتفاقية ريمدي: مطابقة فاتورة عمولتهم، تنبيه تغيير السعر قبل أسبوع، مراقبة حد 375,000 =====
+const VAT_LIMIT = 375000;
+function remMoreRender() {
+  const box = document.getElementById('remMore'); if (!box || typeof DATA === 'undefined' || !DATA) return;
+  const an = REM_AN || remAnLocal(), ci = an.ci || {}, pc = an.pc || [], d = remedyData(), m = REM_CI_M || (d.months[0] || todayStr().slice(0, 7)), t = remSum(d.by[m] || []), sv = ci[m] || {};
+  const cmp = sv.amt === undefined || sv.amt === '' ? '' : (Math.abs(Number(sv.amt) - t.com) < 0.01 ? '✅ مطابقة لما سجّلناه' : '⚠️ فرق ' + fmt(r2(Number(sv.amt) - t.com)) + ' ريال (فاتورتهم ' + fmt(Number(sv.amt)) + ' مقابل ' + fmt(t.com) + ' عندنا)');
+  const from = addDays(todayStr(), -365), tot12 = r2(DATA.log.filter(r => isLive(r) && String(r.date || '') > from).reduce((a, r) => a + (Number(r.total) || 0), 0)), pct = Math.min(100, tot12 / VAT_LIMIT * 100);
+  const lvl = tot12 >= VAT_LIMIT ? ['#c0392b', '🚨 تجاوزت الحد: سجّل في الضريبة وأبلغ ريمدي خلال 7 أيام (بند 8.2)'] : pct >= 90 ? ['#c0392b', '⚠️ قريب جدًا من الحد: جهّز التسجيل وأبلغ ريمدي'] : pct >= 70 ? ['#e08a2e', '⚠️ اقتربت من الحد'] : ['var(--good)', 'بعيد عن الحد'];
+  const mn = x => x === '0000-00' ? 'بدون تاريخ' : monthName(x), ms = d.months.length ? d.months : [m];
+  box.innerHTML = `<div class="acctsum">🧾 <b>فاتورة عمولة ريمدي (بند 6.4)</b>
+    <div style="font-size:12.5px;margin:4px 0 8px">ريمدي هو من يصدر المطابقة وفاتورة العمولة. اكتب بيانات فاتورتهم هنا فنقارنها بما سجّلناه (أو صوّرها وأرسلها لي في المحادثة وأطابقها لك).</div>
+    <label style="font-size:12px;color:var(--mute)">الشهر <select id="ciMonth" style="width:100%">${ms.map(x => `<option value="${esc(x)}"${x === m ? ' selected' : ''}>${esc(mn(x))}</option>`).join('')}</select></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><label style="font-size:12px;color:var(--mute)">رقم فاتورتهم<input id="ciNo" value="${esc(sv.no || '')}" style="width:100%"></label><label style="font-size:12px;color:var(--mute)">مبلغ العمولة (شامل الضريبة)<input id="ciAmt" inputmode="decimal" value="${esc(String(sv.amt !== undefined ? sv.amt : ''))}" style="width:100%"></label></div>
+    <div style="font-size:12.5px;margin:8px 0">عندنا لهذا الشهر: <b>${t.n}</b> طلب · مبيعات <b>${fmt(t.paid)}</b> · عمولة 25% = <b>${fmt(t.com)}</b> ريال ${cmp ? '<br><b>' + cmp + '</b>' : ''}</div>
+    <div class="acts"><button type="button" class="pdf" data-cisave="1">💾 احفظ</button></div></div>
+  <div class="acctsum" style="margin-top:10px">💲 <b>تنبيه تغيير سعر (بند 5.1)</b>
+    <div style="font-size:12.5px;margin:4px 0 8px">أي تغيير سعر لقطعة في المحل يُبلَّغ لريمدي قبل أسبوع، وبنفس سعر الموقع.</div>
+    <input id="pcName" placeholder="القطعة" style="width:100%"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px"><label style="font-size:12px;color:var(--mute)">السعر الحالي<input id="pcOld" inputmode="decimal" style="width:100%"></label><label style="font-size:12px;color:var(--mute)">السعر الجديد<input id="pcNew" inputmode="decimal" style="width:100%"></label><label style="font-size:12px;color:var(--mute)">يبدأ في<input id="pcDate" type="date" value="${addDays(todayStr(), 7)}" style="width:100%"></label></div>
+    <div class="acts" style="margin-top:8px"><button type="button" class="pdf" data-pcmk="1">📋 انسخ رسالة التنبيه وسجّلها</button></div>
+    ${pc.length ? '<div style="font-size:12.5px;margin-top:8px">' + pc.slice(-6).reverse().map(x => '• ' + esc(x.n) + ': ' + esc(String(x.o)) + ' ← ' + esc(String(x.w)) + ' من ' + esc(x.d) + ' (أُبلغ ' + esc(x.at) + ')').join('<br>') + '</div>' : ''}</div>
+  <div class="acctsum" style="margin-top:10px">📈 <b>مراقبة حد التسجيل بالضريبة (بند 8.2)</b>
+    <div style="font-size:12.5px;margin:4px 0 6px">مبيعات آخر 12 شهرًا (كل الفواتير غير الملغاة): <b>${fmt(tot12)}</b> من ${fmt(VAT_LIMIT)} ريال (${pct.toFixed(0)}%)</div>
+    <div class="goal-bar" style="height:10px"><i style="width:${pct}%;background:${lvl[0]}"></i></div>
+    <div style="font-size:12.5px;margin-top:6px;color:${lvl[0]}">${lvl[1]}</div></div>`;
+}
+let REM_CI_M = '';
+document.getElementById('remMore').addEventListener('change', e => { if (e.target.id === 'ciMonth') { REM_CI_M = e.target.value; remMoreRender(); } });
+document.getElementById('remMore').addEventListener('click', e => {
+  const box = document.getElementById('remMore');
+  if (e.target.closest('[data-cisave]')) {
+    const m = (document.getElementById('ciMonth') || {}).value; if (!m) return;
+    const v = { no: document.getElementById('ciNo').value.trim().slice(0, 40), amt: document.getElementById('ciAmt').value.trim(), at: todayStr() };
+    remAnSave(d0 => { d0.ci = d0.ci || {}; d0.ci[m] = v; }).then(() => { remMoreRender(); toast('حُفظت بيانات فاتورة ريمدي'); });
+  } else if (e.target.closest('[data-pcmk]')) {
+    const n = document.getElementById('pcName').value.trim(), o = document.getElementById('pcOld').value.trim(), w = document.getElementById('pcNew').value.trim(), dt = document.getElementById('pcDate').value;
+    if (!n || !w || !dt) return toast('اكتب القطعة والسعر الجديد والتاريخ');
+    if (dt < addDays(todayStr(), 7) && !confirm('التاريخ أقل من أسبوع من اليوم، والعقد يشترط الإبلاغ قبل أسبوع. تكمل؟')) return;
+    const txt = 'السلام عليكم، تنبيه بتعديل سعر قطعة في الرف: ' + n + (o ? ' من ' + o + ' ريال' : '') + ' إلى ' + w + ' ريال اعتبارًا من ' + dt + ' (إبلاغ قبل أسبوع حسب بند 5.1). السعر نفسه في موقع RAX3D.';
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('نُسخت الرسالة'), () => toast('تعذّر النسخ'));
+    remAnSave(d0 => { d0.pc = d0.pc || []; d0.pc.push({ n, o, w, d: dt, at: todayStr() }); d0.pc = d0.pc.slice(-40); }).then(() => remMoreRender());
+  }
+});
 function remTabRender() {
   if (typeof DATA === 'undefined' || !DATA || !$('remList')) return;
   try { remedyRender(); } catch (e) {}
   try { renderNfc(); } catch (e) {}
-  try { if (REM_AN === null) remAnLoad(); else remAnRender(); remInvRender(); } catch (e) {}
+  try { if (REM_AN === null) remAnLoad(); else remAnRender(); remInvRender(); remMoreRender(); } catch (e) {}
   const ls = ordAll().filter(isRem), live = ls.filter(isLive);
   $('remCount').innerHTML = ls.length ? `${ls.length} طلب من ريمدي<span class="adm"> · المبيعات ${fmt(live.reduce((a, r) => a + (Number(r.total) || 0), 0))} ريال</span>` : '';
   $('remList').innerHTML = ls.length ? ls.slice(0, 60).map(r => `<div class="acctsum" style="margin:6px 0"><b dir="ltr">ORD-${esc(String(r.num))}</b> · ${esc(r.date || '')} · ${esc(r.client || '')}<br>${esc(r.desc || '')}<br>${isLive(r) ? fmt(r.total) + ' ريال' : '🚫 ملغاة'} · ${r.cod ? '💵 كاش' : '💳 بوابة'}</div>`).join('') : '<div class="empty">ما فيه طلبات من ريمدي بعد.</div>';
