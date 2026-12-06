@@ -371,6 +371,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <div class="hint" id="remSync" style="margin-bottom:8px;font-size:12px">كل ما يخص ريمدي: الطلبات، الكشف الشهري، السجل، رابط الباركود وNFC.</div>
     <div class="adm" id="remedyBox"></div>
     <div class="adm" id="remAnnex"></div>
+    <div class="adm" id="remInv"></div>
     <div class="acctsum adm" style="margin:8px 0">🤝 <b>الطلبات الخاصة (بند 5)</b><div style="font-size:12.5px;margin-top:4px">لو زبون طلب قطعة خاصة عن طريق رابط ريمدي أو كود REMEDY أو تواصل معنا من رفّ ريمدي: افتح الفاتورة في «الطلبات» وفعّل <b>«🤝 طلب خاص من ريمدي (بند 5)»</b> فتنحسب من مبيعات ريمدي وعليها العمولة تلقائيًا، وتظهر في الكشف بوسم «خاص».</div></div>
     <div class="ocnt" id="remCount"></div>
     <div id="remList"></div>
@@ -780,7 +781,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '181';
+const APP_VERSION = '182';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -2044,16 +2045,16 @@ document.getElementById('remedyBox').addEventListener('click', e => {
 // ===== تبويب ريمدي: كل ما يخص ريمدي في مكان واحد (12-06). الكشف والعمولة للدعم الفني فقط؛ مدخل البيانات يرى الطلبات والمبالغ بلا عمولة =====
 // ===== ملحق قائمة المنتجات (اتفاقية Remedy بند 3): كل قطعة تدخل المحل تُكتب باسمها وعددها وسعرها ويوقّع الطرفان عند التسليم =====
 const REM_AN_KEY = 'rax3d_remannex'; let REM_AN = null, REM_AN_EDIT = null;
-function remAnLocal() { try { const v = JSON.parse(localStorage.getItem(REM_AN_KEY) || 'null'); return v && Array.isArray(v.rows) ? v : { v: 1, rows: [] }; } catch (e) { return { v: 1, rows: [] }; } }
+function remAnLocal() { try { const v = JSON.parse(localStorage.getItem(REM_AN_KEY) || 'null'); return v && Array.isArray(v.rows) ? Object.assign({ inv: {} }, v) : { v: 1, rows: [], inv: {} }; } catch (e) { return { v: 1, rows: [], inv: {} }; } }
 async function remAnLoad() {
   REM_AN = remAnLocal(); const sync = getSync();
-  if (sync) { try { const c = await readJson(sync, 'remedy_annex.json', { v: 1, rows: [] }); if (c.data && Array.isArray(c.data.rows)) { REM_AN = c.data; try { localStorage.setItem(REM_AN_KEY, JSON.stringify(REM_AN)); } catch (e) {} } } catch (e) {} }
-  remAnRender();
+  if (sync) { try { const c = await readJson(sync, 'remedy_annex.json', { v: 1, rows: [], inv: {} }); if (c.data && Array.isArray(c.data.rows)) { REM_AN = Object.assign({ inv: {} }, c.data); try { localStorage.setItem(REM_AN_KEY, JSON.stringify(REM_AN)); } catch (e) {} } } catch (e) {} }
+  remAnRender(); remInvRender();
 }
 async function remAnSave(fn) {
-  REM_AN = remAnLocal(); fn(REM_AN); try { localStorage.setItem(REM_AN_KEY, JSON.stringify(REM_AN)); } catch (e) {} remAnRender();
+  REM_AN = remAnLocal(); if (!REM_AN.inv) REM_AN.inv = {}; fn(REM_AN); try { localStorage.setItem(REM_AN_KEY, JSON.stringify(REM_AN)); } catch (e) {} remAnRender();
   const sync = getSync(); if (!sync) return toast('حُفظ على هذا الجهاز فقط (اربط الترقيم المشترك للحفظ السحابي)');
-  try { REM_AN = await updateJson(sync, 'remedy_annex.json', { v: 1, rows: [] }, d => { d = d && Array.isArray(d.rows) ? d : { v: 1, rows: [] }; fn(d); return d; }, 'ملحق ريمدي'); try { localStorage.setItem(REM_AN_KEY, JSON.stringify(REM_AN)); } catch (e) {} remAnRender(); }
+  try { REM_AN = await updateJson(sync, 'remedy_annex.json', { v: 1, rows: [], inv: {} }, d => { d = d && Array.isArray(d.rows) ? d : { v: 1, rows: [], inv: {} }; if (!d.inv) d.inv = {}; fn(d); return d; }, 'ملحق ريمدي'); try { localStorage.setItem(REM_AN_KEY, JSON.stringify(REM_AN)); } catch (e) {} remAnRender(); }
   catch (e) { toast('تعذّر الحفظ السحابي: ' + ((e && e.message) || e)); }
 }
 function remAnRender() {
@@ -2061,16 +2062,18 @@ function remAnRender() {
   const rows = (REM_AN || remAnLocal()).rows.slice().sort((a, b) => String(a.d).localeCompare(String(b.d)) || a.id - b.id), tot = r2(rows.reduce((a, r) => a + r.q * r.p, 0)), e0 = REM_AN_EDIT || {};
   const th = 'style="text-align:center;padding:4px 6px;border-bottom:1px solid var(--line);color:var(--mute);font-weight:600"';
   box.innerHTML = `<div class="acctsum">📋 <b>ملحق قائمة المنتجات (اتفاقية Remedy)</b>
-    <div style="font-size:12.5px;margin:4px 0 8px">أضف كل قطعة تدخل المحل: الاسم والعدد والسعر. يوقّع عليها الطرفان عند التسليم.</div>
+    <div style="font-size:12.5px;margin:4px 0 8px">كل قطعة تدخل المحل تُسجَّل هنا (المنتج، اللون أو المقاس، العدد، سعر البيع، تاريخ التسليم)، ويؤكد عبدالرحمن استلامها، ويوقّع الطرفان عند التسليم.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <input id="raName" list="catList" placeholder="اسم القطعة" autocomplete="off" value="${esc(e0.n || '')}" style="grid-column:1/3">
+      <input id="raName" list="catList" placeholder="المنتج (مثل: حامل فلتر xBloom)" autocomplete="off" value="${esc(e0.n || '')}">
+      <input id="raVar" placeholder="اللون أو المقاس" autocomplete="off" value="${esc(e0.v || '')}">
       <input id="raQty" inputmode="numeric" placeholder="العدد" value="${e0.q || ''}">
-      <input id="raPrice" inputmode="decimal" placeholder="السعر للقطعة (ريال)" value="${e0.p || ''}">
-      <input id="raDate" type="date" value="${esc(e0.d || todayStr())}" style="grid-column:1/3">
+      <input id="raPrice" inputmode="decimal" placeholder="سعر البيع (ريال)" value="${e0.p || ''}">
+      <label style="grid-column:1/3;font-size:12px;color:var(--mute)">تاريخ التسليم <input id="raDate" type="date" value="${esc(e0.d || todayStr())}" style="width:100%"></label>
     </div>
-    <div class="acts" style="margin-top:8px"><button type="button" class="pdf" data-raadd="1">${REM_AN_EDIT ? '💾 حفظ التعديل' : '➕ إضافة للملحق'}</button>${REM_AN_EDIT ? '<button type="button" class="pdf" data-racancel="1">إلغاء</button>' : ''}</div>
-    ${rows.length ? `<table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:center;margin:8px 0"><thead><tr><th ${th}>القطعة</th><th ${th}>العدد</th><th ${th}>السعر</th><th ${th}>الإجمالي</th><th ${th}></th></tr></thead><tbody>${rows.map(r => `<tr><td style="text-align:right">${esc(r.n)}<br><small dir="ltr">${esc(r.d)}</small></td><td>${r.q}</td><td>${fmt(r.p)}</td><td>${fmt(r.q * r.p)}</td><td><button type="button" class="ghost" style="padding:2px 8px" data-raed="${r.id}">✏️</button><button type="button" class="ghost" style="padding:2px 8px" data-radel="${r.id}">✕</button></td></tr>`).join('')}<tr style="font-weight:700"><td>المجموع</td><td>${rows.reduce((a, r) => a + r.q, 0)}</td><td></td><td>${fmt(tot)}</td><td></td></tr></tbody></table>
+    <div class="acts" style="margin-top:8px"><button type="button" class="pdf" data-raadd="1">${REM_AN_EDIT ? '💾 حفظ التعديل' : '➕ سجّل التسليم'}</button>${REM_AN_EDIT ? '<button type="button" class="pdf" data-racancel="1">إلغاء</button>' : ''}</div>
+    ${rows.length ? `<table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:center;margin:8px 0"><thead><tr><th ${th}>التاريخ</th><th ${th}>المنتج</th><th ${th}>اللون أو المقاس</th><th ${th}>العدد</th><th ${th}>السعر</th><th ${th}>الحالة</th><th ${th}></th></tr></thead><tbody>${rows.map(r => `<tr><td dir="ltr"><small>${esc(r.d)}</small></td><td style="text-align:right">${esc(r.n)}</td><td>${esc(r.v || '')}</td><td>${r.q}</td><td>${fmt(r.p)}</td><td><button type="button" class="ghost" style="padding:2px 6px;font-size:11px" data-rast="${r.id}">${r.s ? '✔ أكّد عبدالرحمن' : '⏳ بانتظار التأكيد'}</button></td><td><button type="button" class="ghost" style="padding:2px 8px" data-raed="${r.id}">✏️</button><button type="button" class="ghost" style="padding:2px 8px" data-radel="${r.id}">✕</button></td></tr>`).join('')}<tr style="font-weight:700"><td colspan="3">المجموع</td><td>${rows.reduce((a, r) => a + r.q, 0)}</td><td>${fmt(tot)}</td><td colspan="2"></td></tr></tbody></table>
     <div class="acts"><button type="button" class="pdf" data-rapdf="1">📄 ملحق PDF للتوقيع</button></div>` : '<div class="hint" style="margin-top:8px">ما أُضيف شيء بعد.</div>'}</div>`;
+  try { remInvRender(); } catch (e) {}
 }
 document.getElementById('remAnnex').addEventListener('input', e => {
   if (e.target.id !== 'raName') return; const c = findCat(e.target.value); if (c && c.price && !document.getElementById('raPrice').value) document.getElementById('raPrice').value = c.price;
@@ -2078,13 +2081,14 @@ document.getElementById('remAnnex').addEventListener('input', e => {
 document.getElementById('remAnnex').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.raadd) {
-    const n = document.getElementById('raName').value.trim(), q = Math.round(Number(document.getElementById('raQty').value)), p = Number(document.getElementById('raPrice').value), d = document.getElementById('raDate').value || todayStr();
-    if (!n) return toast('اكتب اسم القطعة'); if (!(q > 0)) return toast('اكتب العدد'); if (!(p >= 0) || document.getElementById('raPrice').value === '') return toast('اكتب السعر');
+    const vv = document.getElementById('raVar').value.trim(), n = document.getElementById('raName').value.trim(), q = Math.round(Number(document.getElementById('raQty').value)), p = Number(document.getElementById('raPrice').value), d = document.getElementById('raDate').value || todayStr();
+    if (!n) return toast('اكتب المنتج'); if (!(q > 0)) return toast('اكتب العدد'); if (!(p >= 0) || document.getElementById('raPrice').value === '') return toast('اكتب السعر');
     const ed = REM_AN_EDIT; REM_AN_EDIT = null;
-    remAnSave(d0 => { if (ed) d0.rows = d0.rows.filter(r => r.id !== ed.id); d0.rows.push({ id: ed ? ed.id : Date.now(), n: n.slice(0, 80), q: q, p: r2(p), d: d }); });
+    remAnSave(d0 => { if (ed) d0.rows = d0.rows.filter(r => r.id !== ed.id); d0.rows.push({ id: ed ? ed.id : Date.now(), n: n.slice(0, 80), v: vv.slice(0, 40), q: q, p: r2(p), d: d, s: ed ? ed.s || 0 : 0 }); });
   } else if (t.dataset.racancel) { REM_AN_EDIT = null; remAnRender(); }
   else if (t.dataset.raed) { REM_AN_EDIT = (REM_AN || remAnLocal()).rows.find(r => String(r.id) === t.dataset.raed) || null; remAnRender(); }
   else if (t.dataset.radel) { if (confirm('حذف هذا السطر من الملحق؟')) remAnSave(d0 => { d0.rows = d0.rows.filter(r => String(r.id) !== t.dataset.radel); }); }
+  else if (t.dataset.rast) { remAnSave(d0 => { const r = d0.rows.find(x => String(x.id) === t.dataset.rast); if (r) r.s = r.s ? 0 : 1; }); }
   else if (t.dataset.rapdf) { remAnShowPdf(); }
 });
 function remAnPdf(rows) {
@@ -2106,15 +2110,16 @@ function remAnPdf(rows) {
       txt('ملحق قائمة المنتجات', W / 2, 262, { s: 44, w: 700, c: GOLD, a: 'center' });
       txt('ملحق اتفاقية RAX3D × ريمدي — التاريخ: ' + todayStr(), W / 2, 312, { s: 26, a: 'center', c: '#555' });
       let y = 360;
-      const cols = [60, 380, 120, 170, 170], heads = ['#', 'اسم القطعة', 'العدد', 'سعر القطعة', 'الإجمالي'], xs = []; const tot = cols.reduce((a, b) => a + b, 0), sc = (W - 2 * M) / tot; let x = R; cols.forEach(w => { const cw = w * sc; xs.push([x - cw, cw]); x -= cw; });
+      const cols = [60, 300, 180, 100, 150, 150], heads = ['#', 'المنتج', 'اللون أو المقاس', 'العدد', 'سعر البيع', 'الإجمالي'], xs = []; const tot = cols.reduce((a, b) => a + b, 0), sc = (W - 2 * M) / tot; let x = R; cols.forEach(w => { const cw = w * sc; xs.push([x - cw, cw]); x -= cw; });
       c.fillStyle = '#111'; c.fillRect(M, y, W - 2 * M, rh); heads.forEach((hd, k) => txt(hd, xs[k][0] + xs[k][1] / 2, y + rh / 2, { a: 'center', c: GOLDL, w: 700, s: 22 })); y += rh;
       rows.slice(pg * PER, pg * PER + PER).forEach((l, k) => {
         const fill = k % 2 ? CREAM : '#fff'; xs.forEach(([cx, cw]) => box(cx, y, cw, rh, fill));
         txt(pg * PER + k + 1, xs[0][0] + xs[0][1] / 2, y + rh / 2, { a: 'center', c: '#888', ltr: true, s: 20 });
-        txt(l.n, xs[1][0] + xs[1][1] - 10, y + rh / 2, { max: xs[1][1] - 20, s: 22 });
-        txt(l.q, xs[2][0] + xs[2][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
-        txt(fmt(l.p), xs[3][0] + xs[3][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
-        txt(fmt(l.q * l.p), xs[4][0] + xs[4][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22, w: 700 });
+        txt(l.n + ' · ' + l.d, xs[1][0] + xs[1][1] - 10, y + rh / 2, { max: xs[1][1] - 20, s: 20 });
+        txt(l.v || '', xs[2][0] + xs[2][1] - 10, y + rh / 2, { max: xs[2][1] - 20, s: 20, c: '#555' });
+        txt(l.q, xs[3][0] + xs[3][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        txt(fmt(l.p), xs[4][0] + xs[4][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        txt(fmt(l.q * l.p), xs[5][0] + xs[5][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22, w: 700 });
         y += rh;
       });
       if (pg === pages - 1) {
@@ -2141,11 +2146,42 @@ function remAnShowPdf() {
   openFileSheet('ملحق قائمة المنتجات', rows.length + ' قطعة'); fileCaption = '';
   remAnPdf(rows).then(o => fileReady(o.blob, 'RAX3D-Remedy-Annex-' + todayStr() + '.pdf', o.preview)).catch(e => { $('fileMsg').textContent = 'تعذّر تجهيز الـ PDF: ' + ((e && e.message) || e); });
 }
+// ===== جرد آخر الشهر (مطابق لنموذج ريمدي): أول الشهر + دخل − انباع = آخر الشهر، ومقارنة مبيعات وعدد طلبات ريمدي بكشف نظام الدفع عندنا =====
+let REM_INV_M = '';
+function remInvRender() {
+  const box = document.getElementById('remInv'); if (!box) return;
+  const an = REM_AN || remAnLocal(), m = REM_INV_M || todayStr().slice(0, 7), sv = (an.inv && an.inv[m]) || { rows: {}, rep: {}, note: '' };
+  const names = [...new Set(an.rows.map(r => r.n).concat(Object.keys(sv.rows || {})))];
+  const t = remSum(remedyData().by[m] || []), th = 'style="text-align:center;padding:4px 6px;border-bottom:1px solid var(--line);color:var(--mute);font-weight:600"';
+  const ent = n => an.rows.filter(r => r.n === n && String(r.d).slice(0, 7) === m).reduce((a, r) => a + r.q, 0);
+  const prevEnd = n => { const pm = (() => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })(); const p = an.inv && an.inv[pm] && an.inv[pm].rows && an.inv[pm].rows[n]; return p && p.e !== undefined && p.e !== '' ? p.e : ''; };
+  const rr = sv.rep || {}, okS = rr.sales === undefined || rr.sales === '' ? '' : (Math.abs(Number(rr.sales) - t.paid) < 0.01 ? '✅' : '⚠️ عندنا ' + fmt(t.paid)), okN = rr.orders === undefined || rr.orders === '' ? '' : (Number(rr.orders) === t.n ? '✅' : '⚠️ عندنا ' + t.n);
+  box.innerHTML = `<div class="acctsum">🗓️ <b>جرد آخر الشهر</b>
+    <div style="font-size:12.5px;margin:4px 0 8px">آخر يوم في الشهر: عدّ القطع اللي على الرف، وقارن مبيعات ريمدي بكشف نظام الدفع (رابط ريمدي وكود REMEDY).</div>
+    <label style="font-size:12px;color:var(--mute)">الشهر <input id="riMonth" type="month" value="${esc(m)}" style="width:100%"></label>
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:center;margin:8px 0"><thead><tr><th ${th}>المنتج</th><th ${th}>أول الشهر</th><th ${th}>دخل</th><th ${th}>انباع</th><th ${th}>آخر الشهر</th></tr></thead><tbody>${names.length ? names.map((n, i) => { const x = (sv.rows || {})[n] || {}, s0 = x.s !== undefined && x.s !== '' ? x.s : prevEnd(n), e = ent(n), bad = s0 !== '' && x.sold !== undefined && x.sold !== '' && x.e !== undefined && x.e !== '' && Number(s0) + e - Number(x.sold) !== Number(x.e); return `<tr><td style="text-align:right">${esc(n)}${bad ? ' ⚠️' : ''}</td><td><input class="riS" data-i="${i}" inputmode="numeric" value="${esc(String(s0))}" style="width:56px"></td><td>${e}</td><td><input class="riSold" data-i="${i}" inputmode="numeric" value="${esc(String(x.sold !== undefined ? x.sold : ''))}" style="width:56px"></td><td><input class="riE" data-i="${i}" inputmode="numeric" value="${esc(String(x.e !== undefined ? x.e : ''))}" style="width:56px"></td></tr>`; }).join('') : '<tr><td colspan="5">سجّل تسليمًا أولًا لتظهر القطع.</td></tr>'}</tbody></table>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label style="font-size:12px;color:var(--mute)">مبيعات ريمدي في الشهر (ريال) كما أرسلها<input id="riSales" inputmode="decimal" value="${esc(String(rr.sales !== undefined ? rr.sales : ''))}" style="width:100%"></label>
+      <label style="font-size:12px;color:var(--mute)">عدد الطلبات كما أرسلها<input id="riOrders" inputmode="numeric" value="${esc(String(rr.orders !== undefined ? rr.orders : ''))}" style="width:100%"></label>
+    </div>
+    <div style="font-size:12.5px;margin:6px 0">عندنا في نظام الدفع: <b>${t.n}</b> طلب، مبيعات <b>${fmt(t.paid)}</b> ريال · عمولة ريمدي 25% <b>${fmt(t.com)}</b> · لـ RAX3D <b>${fmt(t.ours)}</b> ${okS ? '<br>المبيعات: ' + okS : ''} ${okN ? ' · الطلبات: ' + okN : ''}</div>
+    <input id="riNote" placeholder="ملاحظة" value="${esc(sv.note || '')}" style="width:100%">
+    <div class="acts" style="margin-top:8px"><button type="button" class="pdf" data-risave="1">💾 احفظ الجرد</button></div></div>`;
+  box.dataset.names = JSON.stringify(names);
+}
+document.getElementById('remInv').addEventListener('change', e => { if (e.target.id === 'riMonth') { REM_INV_M = e.target.value; remInvRender(); } });
+document.getElementById('remInv').addEventListener('click', e => {
+  if (!e.target.closest('[data-risave]')) return;
+  const box = document.getElementById('remInv'), names = JSON.parse(box.dataset.names || '[]'), m = REM_INV_M || todayStr().slice(0, 7), g = c => [...box.querySelectorAll('.' + c)];
+  const rows = {}; names.forEach((n, i) => { const f = c => (g(c).find(x => +x.dataset.i === i) || {}).value || ''; rows[n] = { s: f('riS').trim(), sold: f('riSold').trim(), e: f('riE').trim() }; });
+  const sv = { rows, rep: { sales: document.getElementById('riSales').value.trim(), orders: document.getElementById('riOrders').value.trim() }, note: document.getElementById('riNote').value.trim().slice(0, 200), at: todayStr() };
+  remAnSave(d0 => { d0.inv[m] = sv; }).then(() => { remInvRender(); toast('حُفظ جرد ' + m); });
+});
 function remTabRender() {
   if (typeof DATA === 'undefined' || !DATA || !$('remList')) return;
   try { remedyRender(); } catch (e) {}
   try { renderNfc(); } catch (e) {}
-  try { if (REM_AN === null) remAnLoad(); else remAnRender(); } catch (e) {}
+  try { if (REM_AN === null) remAnLoad(); else remAnRender(); remInvRender(); } catch (e) {}
   const ls = ordAll().filter(isRem), live = ls.filter(isLive);
   $('remCount').innerHTML = ls.length ? `${ls.length} طلب من ريمدي<span class="adm"> · المبيعات ${fmt(live.reduce((a, r) => a + (Number(r.total) || 0), 0))} ريال</span>` : '';
   $('remList').innerHTML = ls.length ? ls.slice(0, 60).map(r => `<div class="acctsum" style="margin:6px 0"><b dir="ltr">ORD-${esc(String(r.num))}</b> · ${esc(r.date || '')} · ${esc(r.client || '')}<br>${esc(r.desc || '')}<br>${isLive(r) ? fmt(r.total) + ' ريال' : '🚫 ملغاة'} · ${r.cod ? '💵 كاش' : '💳 بوابة'}</div>`).join('') : '<div class="empty">ما فيه طلبات من ريمدي بعد.</div>';
