@@ -327,11 +327,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <button data-tab="rem" id="remTab" data-lbl="ريمدي"><span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span></button>
     <button data-tab="log">السجل</button>
     <button data-tab="stats" class="adm">الإحصائيات</button>
-    <button data-tab="settings" class="adm">الإعدادات</button>
-    <button data-tab="stock" id="stockTab">الجرد<i id="stockDot" hidden></i></button>
-    <button data-tab="buys">المشتريات</button>
+    <button data-tab="stock" id="stockTab" data-lbl="المخزون والمشتريات">المخزون والمشتريات<i id="stockDot" hidden></i></button>
+    <button data-tab="buys" data-lbl="المخزون والمشتريات" style="display:none" tabindex="-1" aria-hidden="true">المشتريات</button>
     <button data-tab="dist" class="adm">التوزيعات</button>
     <button data-tab="custom" class="adm">طلب خاص</button>
+    <button data-tab="settings" class="adm">الإعدادات</button>
     </div>
   </nav>
 
@@ -396,6 +396,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
   </section>
 
   <section id="stock">
+    <div class="stk-tabs mgSw"><button type="button" class="on" data-go="stock">🧵 الجرد</button><button type="button" data-go="buys">🛒 المشتريات</button></div>
     <h2 style="margin:6px 0 2px;font-size:20px">🧵 الجرد</h2>
     <div class="hint" id="stkSync" style="margin-bottom:4px"></div>
     <div class="stk-due" id="stkDue" hidden></div>
@@ -415,6 +416,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 
   <style>#buys input[type=date]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:46px;text-align:right}#buys input[type=date]::-webkit-date-and-time-value{text-align:right}#buys select,#buys input{max-width:100%;box-sizing:border-box}</style>
   <section id="buys">
+    <div class="stk-tabs mgSw"><button type="button" data-go="stock">🧵 الجرد</button><button type="button" class="on" data-go="buys">🛒 المشتريات</button></div>
     <style>#slBox .slr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}#slBox .slsub{flex:1 1 100%;display:flex;gap:8px;align-items:center;padding-inline-start:32px}#slBox .slsub label{margin:0;font-size:12px;color:var(--mute);white-space:nowrap}#slBox input.slq{width:64px;flex:none;padding:8px 6px;font-size:15px}#slBox .tg{font-size:11px;color:var(--gold-t);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-inline-start:6px;white-space:nowrap}#slBox .slr input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;padding:0;accent-color:var(--gold)}#slBox .sln{flex:1;min-width:0;line-height:1.6;font-size:15px;word-break:break-word}#slBox .slr.dn .sln{text-decoration:line-through;color:var(--mute)}#slBox .slr input.slp{width:84px;flex:none;padding:8px 6px;font-size:15px}#slBox .slx{margin:0;width:auto;padding:6px 10px;flex:none}#slBox .slt{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 4px;font-size:15px}#slBox .slt b{font-size:20px;direction:ltr}</style>
     <div class="stk-tabs adm" id="buyTabs"><button type="button" class="on" data-bt="sl">🛒 قائمة الشراء</button><button type="button" data-bt="inv">🧾 الفواتير</button></div>
     <div class="period" id="slBox">
@@ -782,7 +784,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '184';
+const APP_VERSION = '185';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -3023,6 +3025,7 @@ cuRender();
 const NAV = $('mainNav');
 $('navT').onclick = () => NAV.classList.toggle('open');
 document.addEventListener('click', e => { if (!NAV.contains(e.target)) NAV.classList.remove('open'); });
+document.querySelectorAll('.mgSw [data-go]').forEach(b => b.onclick = () => document.querySelector('nav button[data-tab="' + b.dataset.go + '"]').click());
 const navDot = () => { $('navDot').hidden = $('stockDot').hidden; };
 new MutationObserver(navDot).observe($('stockDot'), { attributes: true, attributeFilter: ['hidden'] }); navDot();
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => {
