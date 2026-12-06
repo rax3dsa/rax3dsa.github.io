@@ -371,6 +371,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <div class="hint" id="remSync" style="margin-bottom:8px;font-size:12px">كل ما يخص ريمدي: الطلبات، الكشف الشهري، السجل، رابط الباركود وNFC.</div>
     <div class="adm" id="remedyBox"></div>
     <div class="adm" id="remAnnex"></div>
+    <div class="acctsum adm" style="margin:8px 0">🤝 <b>الطلبات الخاصة (بند 5)</b><div style="font-size:12.5px;margin-top:4px">لو زبون طلب قطعة خاصة عن طريق رابط ريمدي أو كود REMEDY أو تواصل معنا من رفّ ريمدي: افتح الفاتورة في «الطلبات» وفعّل <b>«🤝 طلب خاص من ريمدي (بند 5)»</b> فتنحسب من مبيعات ريمدي وعليها العمولة تلقائيًا، وتظهر في الكشف بوسم «خاص».</div></div>
     <div class="ocnt" id="remCount"></div>
     <div id="remList"></div>
     <div class="tools"><button class="ghost" id="remToOrders" type="button">📦 افتح طلبات ريمدي كبطاقات (للإدارة)</button><button class="ghost adm" id="dlRem" type="button">💾 حفظ سجل Remedy (Excel)</button></div>
@@ -779,7 +780,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '180';
+const APP_VERSION = '181';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1660,6 +1661,10 @@ const API = {
   async markInvoice(d) {   // v99: علامتا الدعم الفني (دفع العميل / أُدخل للحساب) — للتتبع فقط، لا تدخل في أي حساب أو توزيع
     const db = loadDb(); if (db.role !== 'admin') throw new Error('NOT_ADMIN');
     const r = db.log.find(x => rk(x) === d.key); if (!r) throw new Error('الفاتورة غير موجودة');
+    if (d.field === 'remsp') {   // بند 5 من اتفاقية ريمدي: طلب خاص جاء عن طريق ريمدي (رابطه أو كوده أو رفّه) يُحسب من مبيعات ريمدي وعليه العمولة
+      if (d.on) { r.src = 'REMEDY'; r.spc = 1; } else if (r.spc) { delete r.src; delete r.spc; }
+      saveDb(db); return { ok: true };
+    }
     const f = ({ acct: 'acct', giftdone: 'giftdone' })[d.field] || 'paid';
     if (d.on) r[f] = todayStr(); else delete r[f];
     saveDb(db); return { ok: true };
@@ -1877,7 +1882,7 @@ function ordCard(r, bal) {
   const pay = r.online || pend ? ordPay(r) + ' · ' + ordMode(r) : (r.pay && PAY_LBL[r.pay] ? '💳 ' + PAY_LBL[r.pay] : '');
   const wa = live && (r.online || ordWaPhone(r.phone));
   const prn = PRINTERS.length > 1 && !pend ? `<label>🖨 الطابعة <select data-prn data-key="${K}"><option value="">غير محدد</option>${PRINTERS.map(p => `<option${r.printer === p ? ' selected' : ''}>${p}</option>`).join('')}</select></label>` : '';
-  const marks = pend ? '' : `<label><input type="checkbox" data-mk="paid" data-key="${K}"${r.paid ? ' checked' : ''}> 💰 دفع العميل</label><label><input type="checkbox" data-mk="acct" data-key="${K}"${r.acct ? ' checked' : ''}> 🏦 أُدخل للحساب</label>`;
+  const marks = pend ? '' : `<label><input type="checkbox" data-mk="paid" data-key="${K}"${r.paid ? ' checked' : ''}> 💰 دفع العميل</label><label><input type="checkbox" data-mk="acct" data-key="${K}"${r.acct ? ' checked' : ''}> 🏦 أُدخل للحساب</label>` + (live ? `<label><input type="checkbox" data-mk="remsp" data-key="${K}"${r.src === 'REMEDY' ? ' checked' : ''}${r.src === 'REMEDY' && !r.spc ? ' disabled' : ''}> 🤝 طلب خاص من ريمدي (بند 5)</label>` : '');
   const gift = live && r.gift ? `<label><input type="checkbox" data-mk="giftdone" data-key="${K}"${r.giftdone ? ' checked' : ''}> 🎁 هدية مفاجأة (وصل العميل للمستوى ${esc(r.gift)}) تم تسليمها</label>` : '';
   return `<div class="row"${loss ? ' style="border-color:var(--bad)"' : ''}>
     <div class="row-h"><b>${esc(r.client || 'بدون اسم')}</b><span class="amt"${!live ? ' style="text-decoration:line-through;opacity:.55"' : ''}>${fmt(Number(r.total) || 0)} ريال</span></div>
@@ -1971,7 +1976,7 @@ function remedyPdf(d, m) {
         txt(pg * PER + k + 1, xs[0][0] + xs[0][1] / 2, y + rh / 2, { a: 'center', c: '#888', ltr: true, s: 20 });
         txt('ORD-' + l.r.num, xs[1][0] + xs[1][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
         txt(l.r.date || '', xs[2][0] + xs[2][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
-        txt(l.r.desc || '', xs[3][0] + xs[3][1] - 10, y + rh / 2, { max: xs[3][1] - 20, s: 20, c: '#555' });
+        txt((l.r.spc ? '(خاص) ' : '') + (l.r.desc || ''), xs[3][0] + xs[3][1] - 10, y + rh / 2, { max: xs[3][1] - 20, s: 20, c: '#555' });
         txt(fmt(l.paid), xs[4][0] + xs[4][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
         txt(fmt(l.com), xs[5][0] + xs[5][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22, w: 700 });
         txt(fmt(l.ours), xs[6][0] + xs[6][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
@@ -2009,7 +2014,7 @@ function remedyRender() {
   const owe = remSum(d.months.filter(m => !paidM[m]).reduce((a, m) => a.concat(d.by[m]), [])), done = r2(all.com - owe.com);
   const sel = d.by[REM_M], t = remSum(sel);
   const mrows = d.months.map(m => { const x = remSum(d.by[m]); return `<tr><td>${m === '0000-00' ? 'بدون تاريخ' : esc(monthName(m))}</td><td>${x.n}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td><td><label><input type="checkbox" data-rpd="${m}"${paidM[m] ? ' checked' : ''}> سُدّد</label></td></tr>`; }).join('');
-  const orows = sel.slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).map(x => `<tr><td dir="ltr">ORD-${esc(String(x.r.num))}</td><td>${esc(x.r.date || '')}</td><td style="text-align:right">${x.r.cod ? '💵 ' : '💳 '}${esc(String(x.r.desc || '').slice(0, 60))}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td></tr>`).join('');
+  const orows = sel.slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).map(x => `<tr><td dir="ltr">ORD-${esc(String(x.r.num))}</td><td>${esc(x.r.date || '')}</td><td style="text-align:right">${x.r.cod ? '💵 ' : '💳 '}${(x.r.spc ? '⭐ خاص · ' : '') + esc(String(x.r.desc || '').slice(0, 60))}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td></tr>`).join('');
   const th = 'style="text-align:center;padding:4px 6px;border-bottom:1px solid var(--line);color:var(--mute);font-weight:600"';
   const tbl = 'style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:center;margin:6px 0"';
   box.innerHTML = `<div class="acctsum">🤝 <b>كشف ريمدي</b> (عمولته 25% من سعر البيع بعد الخصم، شاملة الضريبة)
@@ -2202,7 +2207,7 @@ document.getElementById('ordList').addEventListener('click', e => {
   const ed = e.target.closest('[data-ed]'); if (ed) { if (DATA && DATA.role === 'partner') openPriceEdit(ed.dataset.ed); else openEdit(ed.dataset.ed); return; }
   const mk = e.target.closest('[data-mk]'); if (mk) {
     const key = mk.dataset.key, field = mk.dataset.mk, on = mk.checked;
-    google.script.run.withSuccessHandler(() => { const r = DATA.log.find(x => rk(x) === key); if (r) { if (on) r[field] = todayStr(); else delete r[field]; } try { renderAcctSum(); } catch (x) {} })
+    google.script.run.withSuccessHandler(() => { const r = DATA.log.find(x => rk(x) === key); if (r) { if (field === 'remsp') { if (on) { r.src = 'REMEDY'; r.spc = 1; } else if (r.spc) { delete r.src; delete r.spc; } } else if (on) r[field] = todayStr(); else delete r[field]; } try { renderAcctSum(); } catch (x) {} if (field === 'remsp') { try { ordRender(); } catch (x) {} toast(on ? 'اعتُبر طلب ريمدي: تُحسب عليه العمولة' : 'أُزيل من مبيعات ريمدي'); } })
       .withFailureHandler(er => { mk.checked = !on; toast('تعذّر الحفظ: ' + ((er && er.message) || er)); }).markInvoice({ key: key, field: field, on: on });
     return;
   }
