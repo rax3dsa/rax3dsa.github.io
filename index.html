@@ -324,6 +324,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <div class="nl">
     <button class="on" data-tab="new">فاتورة جديدة</button>
     <button data-tab="orders" id="ordersTab">الطلبات<i id="ordersDot" hidden></i></button>
+    <button data-tab="rem" id="remTab" data-lbl="ريمدي"><span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span></button>
     <button data-tab="log">السجل</button>
     <button data-tab="stats" class="adm">الإحصائيات</button>
     <button data-tab="settings" class="adm">الإعدادات</button>
@@ -360,16 +361,31 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     </div>
     <div class="ofl" id="ordFilter"></div>
     <div class="adm acctsum" id="acctSum" hidden></div>
-    <div class="adm" id="remedyBox"></div>
     <div class="ocnt" id="ordCount"></div>
     <div id="ordList"></div>
     <div class="tools"><button class="ghost" id="ordRefresh" type="button">🔄 تحديث</button><button class="ghost" id="ordNotif" type="button">🔔 فعّل إشعارات الجوال للطلبات</button></div>
   </section>
 
+  <section id="rem">
+    <h2 style="margin:6px 0 2px;font-size:20px"><span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span></h2>
+    <div class="hint" id="remSync" style="margin-bottom:8px;font-size:12px">كل ما يخص ريمدي: الطلبات، الكشف الشهري، السجل، رابط الباركود وNFC.</div>
+    <div class="adm" id="remedyBox"></div>
+    <div class="ocnt" id="remCount"></div>
+    <div id="remList"></div>
+    <div class="tools"><button class="ghost" id="remToOrders" type="button">📦 افتح طلبات ريمدي كبطاقات (للإدارة)</button><button class="ghost adm" id="dlRem" type="button">💾 حفظ سجل Remedy (Excel)</button></div>
+    <div class="period adm" id="remLinkCard" style="margin-top:14px">
+      <h3>🔗 رابط الباركود وNFC</h3>
+      <p class="hint" style="margin:12px 0 8px">هذا الرابط يُطبع باركودًا ويُكتب على استيكر NFC (لا تنشره). يُدخل مرة واحدة في الإعدادات ← رابط صفحة Remedy:</p>
+      <div class="nfcrow"><span id="nfcRemTxt" dir="ltr"></span><button class="ghost" id="nfcRemCp" type="button">📋 نسخ</button><button class="ghost" id="nfcRemOp" type="button">🔗 فتح</button></div>
+      <div class="tools"><button class="ghost" id="remQrBtn" type="button">🔳 عرض الباركود للطباعة</button></div>
+      <canvas id="remQr" width="360" height="360" hidden style="max-width:100%;background:#fff;border-radius:8px;margin-top:8px"></canvas>
+    </div>
+  </section>
+
   <section id="log">
     <h2 style="margin:6px 0 2px;font-size:20px">📒 السجل</h2>
     <div class="hint" style="margin-bottom:8px;font-size:12px">أرشيف الفواتير للقراءة فقط. الإدارة والمتابعة من تبويب «الطلبات».</div>
-    <div class="tools adm"><button class="ghost" id="dlLog">⬇️ سجل الفواتير (Excel)</button><button class="ghost" id="dlRem">💾 حفظ سجل Remedy (Excel)</button><button class="ghost" id="backupBtn">📦 نسخة احتياطية</button></div>
+    <div class="tools adm"><button class="ghost" id="dlLog">⬇️ سجل الفواتير (Excel)</button><button class="ghost" id="backupBtn">📦 نسخة احتياطية</button></div>
     <div class="ofl" id="logSc" style="margin:0 0 8px"></div>
     <input class="search" id="lq" placeholder="ابحث برقم الفاتورة أو اسم العميل أو الجوال">
     <div class="ocnt" id="logCount"></div>
@@ -559,8 +575,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
       <h3>🏷 رابط NFC</h3>
       <p class="hint" style="margin:0 0 8px">الرابط المكتوب على استيكر NFC (تفتح صفحة RAX3D للعميل):</p>
       <div class="nfcrow"><span id="nfcLinkTxt" dir="ltr"></span><button class="ghost" id="nfcLinkCp" type="button">📋 نسخ</button><button class="ghost" id="nfcLinkOp" type="button">🔗 فتح</button></div>
-      <p class="hint" style="margin:12px 0 8px">رابط صفحة Remedy (يُكتب على استيكر NFC ويُطبع باركودًا للعميل، لا تنشره):</p>
-      <div class="nfcrow"><span id="nfcRemTxt" dir="ltr"></span><button class="ghost" id="nfcRemCp" type="button">📋 نسخ</button><button class="ghost" id="nfcRemOp" type="button">🔗 فتح</button></div>
       <p class="hint" style="margin:12px 0 8px">لكتابة الرابط على الاستيكر حمّل تطبيق NFC Tools (مجاني):</p>
       <div class="nfcrow"><span id="nfcAppTxt" dir="ltr"></span><button class="ghost" id="nfcAppCp" type="button">📋 نسخ</button><button class="ghost" id="nfcAppOp" type="button">⬇️ تحميل</button></div>
     </div>
@@ -764,7 +778,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '177';
+const APP_VERSION = '178';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -2021,10 +2035,22 @@ document.getElementById('remedyBox').addEventListener('click', e => {
   if (e.target.closest('[data-rempdf]')) { remedyShowPdf(d, REM_M); }
   if (e.target.closest('[data-remcsv]')) { const blob = new Blob([remedyCsv(d)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'RAX3D-Remedy-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
 });
+// ===== تبويب ريمدي: كل ما يخص ريمدي في مكان واحد (12-06). الكشف والعمولة للدعم الفني فقط؛ مدخل البيانات يرى الطلبات والمبالغ بلا عمولة =====
+function remTabRender() {
+  if (typeof DATA === 'undefined' || !DATA || !$('remList')) return;
+  try { remedyRender(); } catch (e) {}
+  try { renderNfc(); } catch (e) {}
+  const ls = ordAll().filter(isRem), live = ls.filter(isLive);
+  $('remCount').innerHTML = ls.length ? `${ls.length} طلب من ريمدي<span class="adm"> · المبيعات ${fmt(live.reduce((a, r) => a + (Number(r.total) || 0), 0))} ريال</span>` : '';
+  $('remList').innerHTML = ls.length ? ls.slice(0, 60).map(r => `<div class="acctsum" style="margin:6px 0"><b dir="ltr">ORD-${esc(String(r.num))}</b> · ${esc(r.date || '')} · ${esc(r.client || '')}<br>${esc(r.desc || '')}<br>${isLive(r) ? fmt(r.total) + ' ريال' : '🚫 ملغاة'} · ${r.cod ? '💵 كاش' : '💳 بوابة'}</div>`).join('') : '<div class="empty">ما فيه طلبات من ريمدي بعد.</div>';
+}
+document.querySelector('nav button[data-tab="rem"]').addEventListener('click', () => { ordLoad().then(() => { ordRender(); remTabRender(); }); });
+document.getElementById('remToOrders').onclick = () => { ORD_REM = true; ORD_LIM = 40; document.querySelector('nav button[data-tab="orders"]').click(); };
+document.getElementById('remQrBtn').onclick = () => { const u = nfcUrls().rem, c = $('remQr'); if (!u) return toast('ضع رابط ريمدي في الإعدادات أولًا'); c.hidden = false; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 360, 360); if (!drawQr(c, u, 0, 0, 360)) { c.hidden = true; toast('تعذّر رسم الباركود'); } };
 function ordRender() {
   if (typeof DATA === 'undefined' || !DATA) return;
   try { renderAcctSum(); } catch (e) {}
-  try { remedyRender(); } catch (e) {}
+  try { remTabRender(); } catch (e) {}
   SPM = spendByPhone(DATA.log);
   const all = ordAll(), live = all.filter(isLive), c = [0, 0, 0, 0, 0]; live.forEach(r => { c[ordSt(r)]++; });
   const canc = all.length - live.length; if (!canc) ORD_FS.delete(9);
@@ -2855,7 +2881,7 @@ document.addEventListener('click', e => { if (!NAV.contains(e.target)) NAV.class
 const navDot = () => { $('navDot').hidden = $('stockDot').hidden; };
 new MutationObserver(navDot).observe($('stockDot'), { attributes: true, attributeFilter: ['hidden'] }); navDot();
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => {
-  $('navTx').textContent = b.firstChild.textContent; NAV.classList.remove('open');
+  $('navTx').textContent = b.dataset.lbl || b.firstChild.textContent; NAV.classList.remove('open');
   document.querySelectorAll('nav button[data-tab]').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === b.dataset.tab));
   $('bar').classList.toggle('hide', b.dataset.tab !== 'new');
