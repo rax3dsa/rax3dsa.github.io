@@ -105,6 +105,11 @@ section{display:none} section.on{display:block}
 label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 input,select{width:100%;background:var(--field);border:1px solid var(--line);border-radius:var(--r-sm);padding:11px 12px;font-size:16px;outline:none}
 input:focus,select:focus{border-color:var(--gold)}
+input,select,textarea{max-width:100%;box-sizing:border-box;min-width:0}
+input[type=date],input[type=time],input[type=month]{display:block;-webkit-appearance:none;appearance:none;min-height:46px;text-align:center;overflow:hidden}
+input[type=date]::-webkit-date-and-time-value{text-align:center;min-width:0}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;padding:0;flex:none;accent-color:var(--gold)}
+.tools>div{min-width:0}
 input[type=number],input[data-num]{direction:ltr;text-align:center}
 .grid{display:grid;gap:10px}
 .g2{grid-template-columns:1fr 1fr}.g4{grid-template-columns:1.3fr 1fr 1fr 1fr;gap:8px}.g3{grid-template-columns:1fr 1fr 1fr}
@@ -491,7 +496,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
         <div class="loss-sub" id="prnTxt" style="line-height:1.8"></div>
       </div>
     </div>
-<div class="ofl" id="statSc" style="margin:0 0 10px"></div><div id="statDash"></div><div id="pollBox"></div>    <div class="tools" style="align-items:flex-end"><div style="flex:1"><label for="repFrom">من تاريخ</label><input type="date" id="repFrom"></div><div style="flex:1"><label for="repTo">إلى تاريخ</label><input type="date" id="repTo"></div></div>
+<div class="ofl" id="statSc" style="margin:0 0 10px"></div><div id="statDash"></div><div id="pollBox"></div><div id="loyBox"></div>    <div class="tools" style="align-items:flex-end"><div style="flex:1"><label for="repFrom">من تاريخ</label><input type="date" id="repFrom"></div><div style="flex:1"><label for="repTo">إلى تاريخ</label><input type="date" id="repTo"></div></div>
     <div class="tools"><button class="ghost" id="repBtn" style="width:100%">📈 تحميل تحليل الوضع الكامل (للفترة المحددة)</button></div>    <div id="statList"></div>
     <div id="statPeriods"></div>
   </section>
@@ -756,7 +761,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '174';
+const APP_VERSION = '175';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1773,8 +1778,34 @@ async function renderPoll() {
     else now.textContent = 'لا يوجد تصويت نشط الآن.';
   } catch (e) { document.getElementById('pollNow').textContent = 'تعذّر جلب التصويت الحالي (تأكد من الاتصال).'; }
 }
+// ===== بطاقات الولاء في المتجر (المالك 12-04): نصوص البطاقات الثلاث وفقاعاتها تُحرَّر هنا، وتُحفظ في loyalty.json (المستودع الخاص) ويقرؤها الـ worker (/loyalty) فيعرضها المتجر. حدود النقاط (1000/3000/5000) ثابتة ومن PTS_RULES، لا تُعدَّل من هنا =====
+const LOY_DEF = { cards: [
+  { id: 'disc', on: true, t: 'خصم 10 ريال', s: 'كل 1000 نقطة', l: ['كل 1000 نقطة = خصم 10 ريال على طلبك.', 'تكسب نقطة على كل ريال تدفعه.', 'إذا بلغ رصيدك 1000 نقطة أو أكثر يظهر لك خيار الاستبدال عند إرسال طلبك.'], te: 'SAR 10 off', se: 'Every 1000 points', le: ['Every 1000 points = SAR 10 off your order.', 'You earn 1 point for every riyal you pay.', 'With 1000+ points the redeem option appears when you send your order.'] },
+  { id: 'ship', on: true, t: 'توصيل مجاني', s: 'عند اختيار التوصيل', l: ['3000 نقطة = توصيل مجاني (تُلغى رسوم التوصيل).', 'يظهر الخيار عند اختيارك التوصيل.'], te: 'Free delivery', se: 'When you choose delivery', le: ['3000 points = free delivery (the delivery fee is waived).', 'The option shows when you choose delivery.'] },
+  { id: 'free', on: true, t: 'قطعة مجانية', s: 'بقيمة حتى 250 ريال', l: ['5000 نقطة = قطعة مجانية بقيمة حتى 250 ريال.'], te: 'Free piece', se: 'Worth up to SAR 250', le: ['5000 points = a free piece worth up to SAR 250.'] }],
+  notes: ['تنتهي كل نقطة بعد 12 شهراً من تاريخ كسبها.', 'النقاط لا تُستبدل بمبالغ مالية.'], ne: ['Each point expires 12 months after it is earned.', 'Points cannot be exchanged for money.'] };
+async function renderLoy() {
+  const box = document.getElementById('loyBox'); if (!box) return;
+  const sync = getSync(); let cfg = LOY_DEF;
+  if (sync) { try { const r = await readJson(sync, 'loyalty.json', null); if (r.data && Array.isArray(r.data.cards)) cfg = r.data; } catch (e) {} }
+  const cd = id => (cfg.cards || []).find(x => x && x.id === id) || LOY_DEF.cards.find(x => x.id === id), nm = { disc: 'البطاقة الأولى: ' + PTS_RULES.discPts + ' نقطة', ship: 'البطاقة الثانية: ' + PTS_RULES.shipPts + ' نقطة', free: 'البطاقة الثالثة: ' + PTS_RULES.freePts + ' نقطة' }, ta = (id, v, r) => `<textarea id="${id}" rows="${r}" style="width:100%">${esc((v || []).join('\n'))}</textarea>`;
+  box.innerHTML = `<div class="period"><h3>💳 بطاقات الولاء في المتجر</h3><p class="hint" style="margin:0 0 8px">عدّل نص كل بطاقة وفقاعتها (سطر لكل نقطة). عدد النقاط للاستبدال ثابت ولا يتغير من هنا. يظهر التعديل في المتجر خلال دقيقة.</p>
+    ${LOY_DEF.cards.map(d => { const c = cd(d.id); return `<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px" data-lc="${d.id}"><label style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" class="lcOn" ${c.on === false ? '' : 'checked'} style="width:auto"> <b>${nm[d.id]}</b> (إظهار)</label>
+      <label>العنوان</label><input class="lcT" maxlength="60" value="${esc(c.t)}"><label>السطر الصغير</label><input class="lcS" maxlength="80" value="${esc(c.s)}"><label>تفاصيل الفقاعة (سطر لكل نقطة)</label>${ta('lcL' + d.id, c.l, 4).replace('<textarea', '<textarea class="lcL"')}
+      <label>English title</label><input class="lcTe" maxlength="60" dir="ltr" value="${esc(c.te || '')}"><label>English sub</label><input class="lcSe" maxlength="80" dir="ltr" value="${esc(c.se || '')}"><label>English details (one per line)</label>${ta('lcLe' + d.id, c.le, 3).replace('<textarea', '<textarea dir="ltr" class="lcLe"')}</div>`; }).join('')}
+    <label>ملاحظات عامة (تظهر أسفل البطاقات وفي كل فقاعة، سطر لكل ملاحظة)</label>${ta('lyN', cfg.notes, 3)}<label>English notes</label>${ta('lyNe', cfg.ne, 3).replace('<textarea', '<textarea dir="ltr"')}
+    <div class="tools"><button class="save" id="lyGo" style="flex:1">💾 نشر في المتجر</button><button class="ghost" id="lyReset" style="flex:1">↩️ الافتراضي</button></div><div class="hint" id="lyMsg"></div></div>`;
+  const msg = t => { document.getElementById('lyMsg').textContent = t; }, lines = el => el.value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8);
+  const save = async data => { const sy = getSync(); if (!sy) return msg('اربط الترقيم المشترك أولاً (الإحصائيات ← الترقيم المشترك).'); try { await updateJson(sy, 'loyalty.json', null, () => data, 'بطاقات الولاء'); msg('✔ نُشر، يظهر في المتجر خلال دقيقة.'); return true; } catch (e) { msg('تعذّر النشر: ' + ((e && e.message) || e)); } };
+  document.getElementById('lyGo').onclick = () => {
+    const cards = [...box.querySelectorAll('[data-lc]')].map(el => ({ id: el.dataset.lc, on: el.querySelector('.lcOn').checked, t: el.querySelector('.lcT').value.trim().slice(0, 60), s: el.querySelector('.lcS').value.trim().slice(0, 80), l: lines(el.querySelector('.lcL')), te: el.querySelector('.lcTe').value.trim().slice(0, 60), se: el.querySelector('.lcSe').value.trim().slice(0, 80), le: lines(el.querySelector('.lcLe')) }));
+    if (cards.some(c => !c.t)) return msg('اكتب عنوانًا لكل بطاقة.'); if (!cards.some(c => c.on)) return msg('أبقِ بطاقة واحدة على الأقل ظاهرة.');
+    save({ v: 1, cards, notes: lines(document.getElementById('lyN')), ne: lines(document.getElementById('lyNe')), at: new Date().toISOString() });
+  };
+  document.getElementById('lyReset').onclick = async () => { if (!confirm('ترجيع نصوص البطاقات للافتراضي؟')) return; if (await save(Object.assign({ v: 1, at: new Date().toISOString() }, JSON.parse(JSON.stringify(LOY_DEF))))) renderLoy(); };
+}
 // ===== طلبات الموقع (طلب المالك 11-17): قسم «الطلبات» للدعم الفني ومدخل البيانات معًا. المصدر partner_log.json (الـ worker يضيف كل طلب من الموقع)، والمرحلة في order_stages.json المشترك (يقرأها الـ worker فيراها العميل في المتجر) =====
-let ORD = [], ORD_ST = {}, ORD_F = -1, ORD_OK = false, ORD_REM = false;
+let ORD = [], ORD_ST = {}, ORD_FS = new Set(), ORD_OK = false, ORD_REM = false;   // ORD_FS: مرشّحات متعددة (0-4 مراحل، 9 ملغاة، 10 دفع العميل، 11 لم يدفع، 12 لم يدخل الحساب)
 const ordNum = r => Number(r.num);
 async function ordLoad() {
   const sync = getSync(); if (!sync) { document.getElementById('ordSync').textContent = 'اربط الترقيم المشترك أولاً (الإحصائيات ← الترقيم المشترك) لتظهر الطلبات.'; return false; }
@@ -1803,6 +1834,13 @@ function ordAll() {   // كل الفواتير (الأحدث أولًا) + طل�
   const pend = ORD.filter(r => !have.has(ordNum(r))).map(r => Object.assign({}, r, { _pending: true }));
   return DATA.log.concat(pend).sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0));
 }
+function ordFilterOk(r) {   // مرشّحات متعددة: داخل المجموعة الواحدة «أو»، وبين المجموعات «و» (مراحل/ملغاة، دفع، إدخال الحساب)
+  const F = ORD_FS; if (!F.size) return true; const lv = isLive(r);
+  if ([0, 1, 2, 3, 4, 9].some(k => F.has(k)) && !((F.has(9) && !lv) || (lv && F.has(ordSt(r))))) return false;
+  if ((F.has(10) || F.has(11)) && !(lv && !r._pending && ((F.has(10) && r.paid) || (F.has(11) && !r.paid)))) return false;
+  if (F.has(12) && !(lv && !r._pending && !r.acct)) return false;
+  return true;
+}
 const ordMonth = r => /^\d{4}-\d{2}/.test(String(r.date || '')) ? String(r.date).slice(0, 7) : '';
 function ordCard(r, bal) {
   const live = isLive(r), pend = !!r._pending, K = esc(rk(r)), N = esc(String(r.num)), st = ordSt(r), ph = normPhone(r.phone);
@@ -1830,7 +1868,7 @@ function ordCard(r, bal) {
     <div class="meta"><span><b dir="ltr" style="color:var(--gold-t)">ORD-${N}</b> &nbsp; ${esc(r.date || '')}${r.phone ? ' &nbsp; <a href="tel:' + esc(r.phone) + '" dir="ltr">' + esc(r.phone) + '</a>' : ''}${r.code ? ' &nbsp; <span dir="ltr">' + esc(r.code) + '</span>' : ''}</span></div>
     ${pay ? `<div class="hint" style="margin:6px 0 0">${pay}</div>` : ''}
     ${live ? `<div class="ostp${st === 4 ? ' done' : ''}"><span class="bar5">${[0, 1, 2, 3, 4].map(i => `<i${i <= st ? ' class="on"' : ''}></i>`).join('')}</span><span>${esc(STAGES[st])}</span></div>` : ''}
-    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button></div>
+    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${wa && !pend && rvItems(r).length ? `<button type="button" class="pdf" data-orv="${N}">⭐ اطلب تقييم المنتج</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button></div>
     ${live ? `<div class="mk"><label class="ostg">📦 مرحلة الطلب (للعميل في المتجر) <select data-stg data-key="${K}" data-num="${N}">${STAGES.map((n, i) => `<option value="${i}"${st === i ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div><div class="adm mk">${prn}${marks}${gift}</div>` : ''}
   </div>`;
 }
@@ -1986,16 +2024,16 @@ function ordRender() {
   try { remedyRender(); } catch (e) {}
   SPM = spendByPhone(DATA.log);
   const all = ordAll(), live = all.filter(isLive), c = [0, 0, 0, 0, 0]; live.forEach(r => { c[ordSt(r)]++; });
-  const canc = all.length - live.length; if (ORD_F === 9 && !canc) ORD_F = -1;
-  document.getElementById('ordFilter').innerHTML = [['الكل', all.length, -1]].concat(STAGES.map((n, i) => [n, c[i], i]), canc ? [['🚫 ملغاة', canc, 9]] : []).map(([n, k, i]) => `<button type="button" data-of="${i}" class="${ORD_F === i ? 'save' : 'ghost'}">${esc(n)}<b>${k}</b></button>`).join('')
+  const canc = all.length - live.length; if (!canc) ORD_FS.delete(9);
+  const lv = live.filter(r => !r._pending), npaid = lv.filter(r => r.paid).length, nunp = lv.length - npaid, nacct = lv.filter(r => !r.acct).length;   // فلتر «دفع العميل» (علامة 💰 على الفاتورة)
+  document.getElementById('ordFilter').innerHTML = [['الكل', all.length, -1]].concat(STAGES.map((n, i) => [n, c[i], i]), canc ? [['🚫 ملغاة', canc, 9]] : [], [['💰 دفع العميل', npaid, 10], ['⏳ لم يدفع', nunp, 11], ['🏦 لم يدخل الحساب', nacct, 12]]).map(([n, k, i]) => `<button type="button" data-of="${i}" class="${(i < 0 ? !ORD_FS.size : ORD_FS.has(i)) ? 'save' : 'ghost'}${i >= 10 ? ' adm' : ''}">${esc(n)}<b>${k}</b></button>`).join('')
     + `<button type="button" data-orem="1" class="${ORD_REM ? 'save' : 'ghost'}">🤝 ريمدي<b>${all.filter(isRem).length}</b></button>`;
   const q = document.getElementById('q').value.trim().toLowerCase(), oq = document.getElementById('oq').value.replace(/[^0-9]/g, '');
   const rows = all.filter(r => {
     if (ORD_REM && !isRem(r)) return false;
-    if (acctOnly && (r._pending || !(isLive(r) && !r.acct))) return false;
     if (oq) return String(r.num) === oq;
-    if (q) return ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '') + ' ' + (r.code || '')).toLowerCase().includes(q);
-    return ORD_F < 0 || (ORD_F === 9 ? !isLive(r) : isLive(r) && ordSt(r) === ORD_F);
+    if (q && !((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '') + ' ' + (r.code || '')).toLowerCase().includes(q)) return false;
+    return ordFilterOk(r);
   });
   const adminRole = DATA.role === 'admin', db = adminRole ? loadDb() : null, bals = {}, cnt = {}, sale = rows.filter(isLive).reduce((a, r) => a + (Number(r.total) || 0), 0);
   rows.forEach(r => { const m = ordMonth(r); cnt[m] = (cnt[m] || 0) + 1; });
@@ -2009,7 +2047,7 @@ function ordRender() {
   });
   document.getElementById('ordCount').innerHTML = rows.length ? `يعرض ${shown.length} من ${rows.length} طلب<span class="adm"> · المبيعات ${fmt(sale)} ريال</span>` : '';
   document.getElementById('ordList').innerHTML = rows.length ? html + (rows.length > shown.length ? `<button type="button" class="ghost" data-omore="1" style="margin-bottom:12px">عرض المزيد (${rows.length - shown.length})</button>` : '')
-    : `<div class="empty">${oq ? 'ما فيه طلب برقم ORD-' + esc(oq) : q ? 'لا توجد فاتورة تطابق البحث' : acctOnly ? 'كل الفواتير أُدخلت للحساب ✔' : ORD_F >= 0 ? 'لا طلبات في هذه المرحلة.' : 'لا توجد فواتير بعد. احفظ أول فاتورة من تبويب «فاتورة جديدة».'}</div>`;
+    : `<div class="empty">${oq ? 'ما فيه طلب برقم ORD-' + esc(oq) : q ? 'لا توجد فاتورة تطابق البحث' : ORD_FS.size ? 'لا طلبات تطابق هذه المرشّحات.' : 'لا توجد فواتير بعد. احفظ أول فاتورة من تبويب «فاتورة جديدة».'}</div>`;
   const n0 = ordCounts()[0]; document.getElementById('ordersDot').hidden = !n0; document.getElementById('ordersDot').textContent = n0 || '';
 }
 async function ordSetStage(num, st) {   // يكتب المرحلة في الملف المشترك (كل من المالك ومدخل البيانات)، ولو في سجل المالك الفاتورة نفسها تتحدّث وتنعكس للعميل
@@ -2018,7 +2056,7 @@ async function ordSetStage(num, st) {   // يكتب المرحلة في المل
   ORD_ST[String(num)] = { st: st };
   try { const db = loadDb(); if (db.role === 'admin') { const r = db.log.find(x => Number(x.num) === Number(num)); if (r) { r.stage = st; saveDb(db); publishPointsSoon(); } } } catch (e) {}
 }
-document.getElementById('ordFilter').addEventListener('click', e => { const o = e.target.closest('[data-orem]'); if (o) { ORD_REM = !ORD_REM; ORD_LIM = 40; ordRender(); return; } const b = e.target.closest('[data-of]'); if (!b) return; ORD_F = +b.dataset.of; ORD_LIM = 40; ordRender(); });
+document.getElementById('ordFilter').addEventListener('click', e => { const o = e.target.closest('[data-orem]'); if (o) { ORD_REM = !ORD_REM; ORD_LIM = 40; ordRender(); return; } const b = e.target.closest('[data-of]'); if (!b) return; const k = +b.dataset.of; if (k < 0) ORD_FS.clear(); else if (ORD_FS.has(k)) ORD_FS.delete(k); else ORD_FS.add(k); ORD_LIM = 40; ordRender(); });
 document.getElementById('q').oninput = () => { ORD_LIM = 40; ordRender(); };
 document.getElementById('oq').oninput = () => { const o = document.getElementById('oq'); o.value = o.value.replace(/[^0-9]/g, ''); ORD_LIM = 40; ordRender(); };
 // أزرار بطاقة الطلب: إرسال للعميل بواتساب برابط المتابعة (للطلبات التي لها جوال صالح)، تعديل، ملصق QR، PDF، وعلامات الدعم الفني
@@ -2044,6 +2082,11 @@ document.getElementById('ordList').addEventListener('click', e => {
     return;
   }
   const d = e.target.closest('[data-dl]'); if (d) { if (d.dataset.pend) { toast('الفاتورة لم تُستلم بعد: اضغط تحديث ثم أعد المحاولة'); return; } savePdf(d.dataset.num); return; }
+  const rv = e.target.closest('[data-orv]'); if (rv) {
+    const r = ordAll().find(x => String(x.num) === String(rv.dataset.orv)); if (!r) return;
+    const ph = ordWaPhone(r.phone), pl = rvItems(r); if (!ph) { toast('رقم جوال العميل غير صالح لواتساب'); return; } if (!pl.length) { toast('لا توجد قطع في الفاتورة لتقييمها'); return; }
+    window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(rvMsg(r, pl)), '_blank'); toast('فتحنا محادثة العميل ورسالة التقييم جاهزة: اضغط إرسال'); return;
+  }
   const b = e.target.closest('[data-owa]'); if (!b) return;
   const num = b.dataset.owa, r = ordAll().find(x => String(x.num) === String(num)); if (!r) return;
   const url = TRACK_URL(num), ph = ordWaPhone(r.phone); if (!ph) { toast('رقم جوال العميل غير صالح لواتساب'); return; }
@@ -2071,6 +2114,9 @@ const STAGE_WA = [
   n => 'طلبك ORD-' + n + ' جاهز للتسليم 🎉 نتواصل معك لتحديد الاستلام.',
   n => 'تم تسليم طلبك ORD-' + n + ' 💛 شكراً لتعاملك مع RAX3D، ويسعدنا تقييمك لتجربتك معنا ⭐ رأيك يهمنا ويساعدنا نتطور.'
 ];
+const rvName = d => String(d || '').split(' — ')[0].replace(/^طلب خاص:\s*/, '').trim();
+const rvItems = r => (r.items || []).slice(0, 6).map((it, i) => ({ n: rvName(it.desc) || ((r.items || []).length === 1 ? rvName(r.desc) : '') || 'القطعة ' + (i + 1), u: 'https://rax3d.com/?rv=' + encodeURIComponent(r.num) + '&i=' + i, g: it.gift })).filter(x => !x.g);   // روابط تقييم القطع (نفس صيغة رسالة التسليم)
+const rvMsg = (r, pl) => 'أهلاً ' + (r.client || '') + '، يسعدنا تقييمك لتجربتك مع طلبك ORD-' + r.num + ' من RAX3D ⭐ رأيك يهمنا ويساعدنا نتطور.\n' + (pl.length > 1 ? 'قيّم كل قطعة من هنا:\n' + pl.map(x => x.n + '\n' + x.u).join('\n') : 'قيّم «' + pl[0].n + '» (طلب ORD-' + r.num + ') من هنا:\n' + pl[0].u) + '\n(اكتب رقم جوالك فقط ليفتح تقييمك)';
 function stageWaSheet(num, st) {
   const r = ordAll().find(x => String(x.num) === String(num)); if (!r) return;
   const ph = ordWaPhone(r.phone); if (!ph || !STAGE_WA[st]) return;
@@ -2625,7 +2671,7 @@ async function stkFlush() {
   if (!sy) { $('stkMsg').textContent = 'محفوظ على هذا الجوال فقط: الربط المشترك غير مفعّل'; return; }
   try {
     const nd = await updateJson(sy, 'stock.json', null, d => { d = stkNorm(d || STK); q.forEach(m => m(d)); d.u = Date.now(); return d; }, 'تحديث جرد الفلمنت');
-    STK = stkNorm(nd); STK_OK = true; stkSaveLocal(); $('stkMsg').style.color = 'var(--good)'; $('stkMsg').textContent = 'تم الحفظ ✔ والموقع يتحدث خلال دقيقة';
+    STK = stkNorm(nd); STK_OK = true; stkSaveLocal(); $('stkMsg').style.color = 'var(--good)'; $('stkMsg').textContent = 'تم الحفظ ✔ والموقع يتحدث خلال دقيقة'; try { outColourToast(); } catch (e) {}
   } catch (e) { $('stkMsg').style.color = 'var(--bad)'; $('stkMsg').textContent = 'تعذّر الحفظ، جرّب مرة ثانية: ' + ((e && e.message) || e); STK_OK = false; setTimeout(() => stkSync(true), 1500); }
   stkRender();
 }
@@ -3280,14 +3326,14 @@ function undoRedeem(id) {
   if ((+d.redeems[i].used || 0) > 0 || d.redeems[i].applied) { toast('ما يمكن التراجع: انطبق على فاتورة'); return; }
   d.redeems.splice(i, 1); saveDb(d); publishPointsSoon(); toast('تم التراجع عن الاستبدال'); try { renderStats(); } catch (e) {}
 }
-let acctOnly = false;   // v112: تصفية الطلبات لعرض الفواتير غير المُدخلة للحساب فقط (زر في ملخص الدعم الفني)
+
 function renderAcctSum() {   // v100: ملخص الدعم الفني فقط — فواتير لم تُدخل للحساب بعد (لا يتأثر بالبحث)
   const el = $('acctSum'); if (!el) return;
   const L = DATA.log.filter(r => isLive(r)), todo = L.filter(r => !r.acct), paid = todo.filter(r => r.paid);
   const sum = a => a.reduce((t, r) => t + (+r.total || 0), 0);
   el.hidden = false;
-  el.innerHTML = `🏦 بانتظار الإدخال للحساب: <b>${todo.length}</b> فاتورة · <b>${fmt(sum(todo))}</b> ريال<br>منها مدفوعة من العميل: ${paid.length} فاتورة · ${fmt(sum(paid))} ريال<br><button type="button" class="pdf" data-acf="1" style="margin-top:8px">${acctOnly ? '✖ إلغاء التصفية (عرض كل الفواتير)' : '📋 عرض هذه الفواتير فقط (' + todo.length + ')'}</button>`;
-  el.onclick = e => { if (e.target.closest('[data-acf]')) { acctOnly = !acctOnly; ORD_LIM = 40; ordRender(); } };
+  el.innerHTML = `🏦 بانتظار الإدخال للحساب: <b>${todo.length}</b> فاتورة · <b>${fmt(sum(todo))}</b> ريال<br>منها مدفوعة من العميل: ${paid.length} فاتورة · ${fmt(sum(paid))} ريال<br><button type="button" class="pdf" data-acf="1" style="margin-top:8px">${ORD_FS.has(12) ? '✖ إلغاء التصفية (عرض كل الفواتير)' : '📋 عرض هذه الفواتير فقط (' + todo.length + ')'}</button>`;
+  el.onclick = e => { if (e.target.closest('[data-acf]')) { if (ORD_FS.has(12)) ORD_FS.delete(12); else ORD_FS.add(12); ORD_LIM = 40; ordRender(); } };
 }
 // v106: «الخصم التلقائي» عن السعر المقترح = المقترح − سعر البيع (داخلي فقط: السجل والإحصائيات، ولا يدخل في الفاتورة المطبوعة ولا يغيّر الإجمالي)
 const gapOf = r => isLive(r) && Number(r.sugg) > 0 ? Math.round((Number(r.sugg) - Number(r.total)) * 100) / 100 : 0;
@@ -3340,6 +3386,32 @@ function itemProfits(rs) {   // ربح الفاتورة يتوزع على قطع
     its.forEach(i => { const k = String(i.desc || '').trim(); if (!k) return; const o = m.get(k) || { n: k, q: 0, p: 0 }; o.q += Number(i.q) || 0; o.p += (Number(r.profit) || 0) * ((Number(i.line) || 0) / tot); m.set(k, o); }); });
   return [...m.values()].sort((a, b) => b.p - a.p);
 }
+// 🎨 لون نفد بالموقع وعليه طلبات مفتوحة: يظهر في تنبيهات الإحصائيات وكرسالة بعد حفظ الجرد
+function outColourOrders() {
+  if (!STK) { try { stkLoadLocal(); } catch (e) {} } if (!STK) return [];
+  const linked = new Set(STK.types.filter(t => t.site && !t.acc).map(t => t.name)), g = {};
+  STK.rows.filter(r => linked.has(r.t)).forEach(r => { const k = r.k || stkSiteKey(r.c); (g[k] = g[k] || { n: k.indexOf('x:') === 0 ? String(r.c) : k, all: true }); if (!r.buy) g[k].all = false; });
+  const out = Object.keys(g).filter(k => g[k].all).map(k => g[k].n); if (!out.length) return [];
+  const now = Date.now(), res = [];
+  ordAll().forEach(r => {
+    if (r.void || r.cancelled || (typeof isLive === 'function' && !r._pending && !isLive(r))) return;
+    const sh = (typeof ORD_ST !== 'undefined' && ORD_ST[String(r.num)]) || null, age = (now - (Date.parse(r.date) || now)) / 864e5;
+    const st = sh ? Number(sh.st) || 0 : r.stage != null ? Number(r.stage) || 0 : (age > 10 ? 4 : 0); if (st >= 4) return;
+    out.forEach(c => { const hit = (r.items || []).filter(i => i && i.color && String(i.color).split(/[،,+]|\s—\s/).some(x => x.trim() === c || String(i.color).indexOf(c) >= 0)); if (hit.length) res.push({ c: c, num: r.num, d: hit.map(i => String(i.desc || '').split(' — ')[0]).join('، ') }); });
+  });
+  return res;
+}
+function outColourAlertHtml() {
+  const l = outColourOrders(); if (!l.length) return '';
+  const by = {}; l.forEach(x => { (by[x.c] = by[x.c] || []).push('ORD-' + esc(String(x.num))); });
+  return '🎨 <b>لون نفد بالموقع وعليه طلبات مفتوحة:</b> ' + Object.keys(by).map(c => '<b>' + esc(c) + '</b> (' + by[c].slice(0, 6).join('، ') + (by[c].length > 6 ? ' و' + (by[c].length - 6) + ' أخرى' : '') + ')').join('؛ ') + ' <span style="color:var(--mute)">(تواصل مع العميل لتغيير اللون أو انتظر وصول الفلمنت)</span>';
+}
+let OUTC_SEEN = (() => { try { return JSON.parse(localStorage.getItem('rax3d_outc') || '[]'); } catch (e) { return []; } })();
+function outColourToast() {   // بعد حفظ الجرد: لون صار «نفد» حديثًا وعليه طلبات مفتوحة ← رسالة
+  if (!slAdm()) return; const l = outColourOrders(), now = [...new Set(l.map(x => x.c))], fresh = now.filter(c => OUTC_SEEN.indexOf(c) < 0);
+  OUTC_SEEN = now; try { localStorage.setItem('rax3d_outc', JSON.stringify(now)); } catch (e) {}
+  if (fresh.length) toast('🎨 نفد ' + fresh.join('، ') + ' وعليه طلبات مفتوحة: راجع الإحصائيات');
+}
 function dashHtml() {
   const t = DATA.today, live = scLog().filter(isLive), sum = (rs, k) => rs.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const cur = live.filter(r => r.date >= dayOff(t, 6) && r.date <= t), prev = live.filter(r => r.date >= dayOff(t, 13) && r.date <= dayOff(t, 7));
@@ -3352,6 +3424,7 @@ function dashHtml() {
   const late = live.filter(r => { const age = (new Date(t + 'T00:00:00') - new Date(String(r.date) + 'T00:00:00')) / 864e5, st = r.stage != null ? Number(r.stage) : (age > 10 ? 4 : 0); return st < 4 && age > 5 && age <= 60; });
   const al = [];
   if (low.length) al.push('🛒 <b>مطلوب شراؤه (من الجرد):</b> ' + esc(low.slice(0, 8).map(r => r.t + ' ' + r.c + (r.q === 0 ? ' (نفد)' : '')).join('، ')) + (low.length > 8 ? ' و' + (low.length - 8) + ' أخرى' : ''));
+  { const oa = outColourAlertHtml(); if (oa) al.push(oa); }
   if (late.length) al.push('⏳ <b>طلبات مضى عليها أكثر من 5 أيام ولم تُسلَّم:</b> ' + late.slice(0, 8).map(r => 'ORD-' + esc(String(r.num))).join('، ') + (late.length > 8 ? ' و' + (late.length - 8) + ' أخرى' : '') + ' <span style="color:var(--mute)">(غيّر المرحلة من سجل الفواتير)</span>');
   const econ = econHtml(live.filter(r => r.date >= dayOff(t, 29) && r.date <= t));
   const oc = ORD_OK ? ordCounts() : null, ordCard = oc ? `<div class="period"><h3>📦 حالة طلبات الموقع</h3><div class="kv">${STAGES.map((n, i) => `<div>${esc(n)}<b>${oc[i]}</b></div>`).join('')}<div>الإجمالي<b>${ORD.length}</b></div></div></div>` : '';
@@ -3381,6 +3454,7 @@ function renderStats() {
   try { $('statSc').innerHTML = scBar() + (SC !== 'all' ? '' : '') ; } catch (e) {}
   try { $('statDash').innerHTML = remStatCard() + dashHtml(); } catch (e) { $('statDash').innerHTML = ''; }
   try { renderPoll(); } catch (e) {}
+  try { renderLoy(); } catch (e) {}
   $('statList').innerHTML = statsChartHtml();
   $('statPeriods').innerHTML = periods.map(([name, f]) => {
     const rs = scLog().filter(r => isLive(r) && f(r)), s = k => rs.reduce((a, r) => a + r[k], 0);
