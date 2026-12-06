@@ -359,6 +359,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     </div>
     <div class="ofl" id="ordFilter"></div>
     <div class="adm acctsum" id="acctSum" hidden></div>
+    <div class="adm" id="remedyBox"></div>
     <div class="ocnt" id="ordCount"></div>
     <div id="ordList"></div>
     <div class="tools"><button class="ghost" id="ordRefresh" type="button">🔄 تحديث</button><button class="ghost" id="ordNotif" type="button">🔔 فعّل إشعارات الجوال للطلبات</button></div>
@@ -368,6 +369,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <h2 style="margin:6px 0 2px;font-size:20px">📒 السجل</h2>
     <div class="hint" style="margin-bottom:8px;font-size:12px">أرشيف الفواتير للقراءة فقط. الإدارة والمتابعة من تبويب «الطلبات».</div>
     <div class="tools adm"><button class="ghost" id="dlLog">⬇️ سجل الفواتير (Excel)</button><button class="ghost" id="backupBtn">📦 نسخة احتياطية</button></div>
+    <div class="ofl" id="logSc" style="margin:0 0 8px"></div>
     <input class="search" id="lq" placeholder="ابحث برقم الفاتورة أو اسم العميل أو الجوال">
     <div class="ocnt" id="logCount"></div>
     <div id="logList"></div>
@@ -494,7 +496,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
         <div class="loss-sub" id="prnTxt" style="line-height:1.8"></div>
       </div>
     </div>
-<div id="statDash"></div><div id="pollBox"></div><div id="loyBox"></div>    <div class="tools" style="align-items:flex-end"><div style="flex:1"><label for="repFrom">من تاريخ</label><input type="date" id="repFrom"></div><div style="flex:1"><label for="repTo">إلى تاريخ</label><input type="date" id="repTo"></div></div>
+<div class="ofl" id="statSc" style="margin:0 0 10px"></div><div id="statDash"></div><div id="pollBox"></div><div id="loyBox"></div>    <div class="tools" style="align-items:flex-end"><div style="flex:1"><label for="repFrom">من تاريخ</label><input type="date" id="repFrom"></div><div style="flex:1"><label for="repTo">إلى تاريخ</label><input type="date" id="repTo"></div></div>
     <div class="tools"><button class="ghost" id="repBtn" style="width:100%">📈 تحميل تحليل الوضع الكامل (للفترة المحددة)</button></div>    <div id="statList"></div>
     <div id="statPeriods"></div>
   </section>
@@ -759,7 +761,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '173';
+const APP_VERSION = '175';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1803,7 +1805,7 @@ async function renderLoy() {
   document.getElementById('lyReset').onclick = async () => { if (!confirm('ترجيع نصوص البطاقات للافتراضي؟')) return; if (await save(Object.assign({ v: 1, at: new Date().toISOString() }, JSON.parse(JSON.stringify(LOY_DEF))))) renderLoy(); };
 }
 // ===== طلبات الموقع (طلب المالك 11-17): قسم «الطلبات» للدعم الفني ومدخل البيانات معًا. المصدر partner_log.json (الـ worker يضيف كل طلب من الموقع)، والمرحلة في order_stages.json المشترك (يقرأها الـ worker فيراها العميل في المتجر) =====
-let ORD = [], ORD_ST = {}, ORD_FS = new Set(), ORD_OK = false;   // ORD_FS: مرشّحات متعددة (0-4 مراحل، 9 ملغاة، 10 دفع العميل، 11 لم يدفع، 12 لم يدخل الحساب)
+let ORD = [], ORD_ST = {}, ORD_FS = new Set(), ORD_OK = false, ORD_REM = false;   // ORD_FS: مرشّحات متعددة (0-4 مراحل، 9 ملغاة، 10 دفع العميل، 11 لم يدفع، 12 لم يدخل الحساب)
 const ordNum = r => Number(r.num);
 async function ordLoad() {
   const sync = getSync(); if (!sync) { document.getElementById('ordSync').textContent = 'اربط الترقيم المشترك أولاً (الإحصائيات ← الترقيم المشترك) لتظهر الطلبات.'; return false; }
@@ -1815,7 +1817,7 @@ async function ordLoad() {
   } catch (e) { document.getElementById('ordSync').textContent = 'تعذّر جلب الطلبات: ' + ((e && e.message) || e); return false; }
 }
 const ordPay = r => r.cod ? '💵 دفع عند الاستلام' : '💳 دفع إلكتروني';
-const ordMode = r => r.mode === 'delivery' || (r.mode == null && !r.cod && Number(r.ship) > 0) ? '🚚 توصيل' : '🤝 استلام مباشر';
+const ordMode = r => r.pickupAt === 'ريمدي' ? '🏪 استلام من فرع ريمدي (بدون توصيل)' : r.pickupAt === 'ريمدي (جزئي)' ? '🏪 قطع ريمدي من فرعه + ' + (r.mode === 'delivery' ? '🚚 توصيل لبقية القطع' : '🤝 استلام بقية القطع') : r.mode === 'delivery' || (r.mode == null && !r.cod && Number(r.ship) > 0) ? '🚚 توصيل' : '🤝 استلام مباشر';
 const clampSt = v => Math.max(0, Math.min(4, Math.floor(+v) || 0));
 const ORD_LOC = {};   // مرحلة غيّرتها الآن: تبقى دقيقتين حتى لا تعيدها قراءة الملف المشترك القديمة قبل ما تنكتب
 const ordSt = r => {   // المرحلة: تغيير حديث ← الملف المشترك (طلبات المتجر) ← الفاتورة نفسها ← بلا مرحلة: أقدم من 10 أيام = «تم التسليم» (نفس ما يراه العميل في المتجر)
@@ -1846,6 +1848,7 @@ function ordCard(r, bal) {
   const bad = 'style="color:var(--bad);border-color:var(--bad)"';
   const tags = tierTag(r)
     + (r.online ? '<span class="tag p">' + (r.cod ? '🚚 المتجر · عند الاستلام' : '🛒 المتجر') + '</span>' : r.by === 'partner' ? '<span class="tag p">📝 مدخل البيانات</span>' : '')
+    + (r.src === 'REMEDY' ? '<span class="tag p">🤝 ريمدي '+'<img src="remedy-logo.png" alt="ريمدي" style="height:16px;vertical-align:middle;margin-inline-start:4px">'+'</span>' : '')
     + (pend ? '<span class="tag">⏳ لم تُستلم كفاتورة بعد</span>' : '')
     + (r.edited ? '<span class="tag">معدّلة</span>' : '')
     + (loss ? `<span class="tag" ${bad}>⚠️ بيعت بأقل من التكلفة ${fmt(-r.profit)} ريال</span>` : '')
@@ -1869,16 +1872,165 @@ function ordCard(r, bal) {
     ${live ? `<div class="mk"><label class="ostg">📦 مرحلة الطلب (للعميل في المتجر) <select data-stg data-key="${K}" data-num="${N}">${STAGES.map((n, i) => `<option value="${i}"${st === i ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div><div class="adm mk">${prn}${marks}${gift}</div>` : ''}
   </div>`;
 }
+// ===== كشف ريمدي (المالك 12-01): طلبات المتجر القادمة من رابط/QR ريمدي (src = REMEDY) =====
+// عقد ريمدي: عمولته 25% من سعر البيع الفعلي بعد الخصم (دون التوصيل)، شاملة الضريبة؛ الطلبات الملغاة أو المستردة تُستبعد.
+// ما لنا = المدفوع − عمولته. «تم السداد» لكل شهر يُحفظ على هذا الجهاز فقط (localStorage) لحساب «ما علينا لريمدي».
+const REMEDY_RATE = 0.25, REM_PAID_KEY = 'rax3d_remedy_paid';
+// ===== نطاق ريمدي (المالك 12-02): عمولة ريمدي تُخصم من ربح طلباتها في الإحصائيات =====
+let SC = 'all';   // all | rax (طلبات راكس فقط) | rem (طلبات ريمدي فقط)
+const isRem = r => r.src === 'REMEDY';
+const remComm = r => isRem(r) ? r2(r2(remBase(r)) * REMEDY_RATE) : 0;
+function scLog() {   // سجل بحسب النطاق؛ ربح طلبات ريمدي بعد خصم عمولتها
+  return DATA.log.filter(r => SC === 'all' || (SC === 'rem') === isRem(r)).map(r => isRem(r) ? Object.assign({}, r, { profit: (Number(r.profit) || 0) - remComm(r), comm: remComm(r) }) : r);
+}
+function scBar(id) {
+  const b = [['all', '🔀 الكل'], ['rax', 'RAX3D فقط'], ['rem', '🤝 ريمدي فقط']];
+  return b.map(([k, n]) => `<button type="button" data-sc="${k}" class="${SC === k ? 'save' : 'ghost'}">${n}</button>`).join('');
+}
+let REM_M = '';
+const remPaid = () => { try { return JSON.parse(localStorage.getItem(REM_PAID_KEY) || '{}') || {}; } catch (e) { return {}; } };
+const remBase = r => {   // مبلغ ريمدي بعد الخصم فعلًا (البند 3.4): طلب فيه خصم ولاء/خصم يُوزَّع الخصم على القطع بالنسبة
+  const t = Number(r.total) || 0, rt = r.rmdTotal != null ? Number(r.rmdTotal) || 0 : t, d = Math.max(0, Number(r.disc) || 0);
+  return r.rmdTotal != null && d > 0 && t + d > 0 ? Math.min(rt, rt * t / (t + d)) : rt;
+};
+function remLines(rows) {   // كل طلب سليم: العمولة تُقرَّب لكل طلب فيجمع الكشف مع بعضه
+  return rows.filter(isLive).map(r => { const paid = r2(remBase(r)), com = r2(paid * REMEDY_RATE); return { r, paid, com, ours: r2(paid - com) }; });
+}
+const remSum = ls => ls.reduce((a, x) => ({ n: a.n + 1, paid: r2(a.paid + x.paid), com: r2(a.com + x.com), ours: r2(a.ours + x.ours) }), { n: 0, paid: 0, com: 0, ours: 0 });
+const remSplit = ls => ({ c: remSum(ls.filter(x => x.r.cod)), g: remSum(ls.filter(x => !x.r.cod)) });   // كاش (دفع عند الاستلام) مقابل بوابة
+function remedyData() {
+  const rows = ordAll().filter(r => r.src === 'REMEDY' && !r._pending), ls = remLines(rows), by = {};
+  ls.forEach(x => { const m = ordMonth(x.r) || '0000-00'; (by[m] = by[m] || []).push(x); });
+  const months = Object.keys(by).sort().reverse();
+  return { rows, ls, by, months, voided: rows.length - ls.length };
+}
+function remedyText(d, m) {
+  const ls = (d.by[m] || []).slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)), t = remSum(ls);
+  return '🤝 كشف ريمدي — ' + (m === '0000-00' ? 'بدون تاريخ' : monthName(m)) + '\nRAX3D × ريمدي (العمولة 25% من سعر البيع بعد الخصم، شاملة الضريبة)\n\n'
+    + ls.map(x => 'ORD-' + x.r.num + (x.r.cod ? ' · كاش' : ' · بوابة') + ' · ' + (x.r.date || '') + ' · ' + fmt(x.paid) + ' ← ريمدي ' + fmt(x.com) + ' · RAX3D ' + fmt(x.ours)).join('\n')
+    + '\n\nمنها: بوابة ' + remSplit(ls).g.n + ' طلب (عمولة ' + fmt(remSplit(ls).g.com) + ') · كاش ' + remSplit(ls).c.n + ' طلب (عمولة ' + fmt(remSplit(ls).c.com) + ')\n\nالمجموع (' + t.n + ' طلب): المبيعات ' + fmt(t.paid) + ' ريال\nعمولة ريمدي 25%: ' + fmt(t.com) + ' ريال\nلـ RAX3D: ' + fmt(t.ours) + ' ريال';
+}
+function remedyCsv(d) {
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', out = [['الشهر', 'رقم الطلب', 'التاريخ', 'الوصف', 'المبلغ المدفوع', 'عمولة ريمدي 25%', 'لـ RAX3D'].map(q).join(',')];
+  d.months.slice().reverse().forEach(m => d.by[m].slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).forEach(x => out.push([m, 'ORD-' + x.r.num, x.r.date || '', x.r.desc || '', x.paid, x.com, x.ours].map(q).join(','))));
+  const t = remSum(d.ls); out.push(['المجموع', '', '', '', t.paid, t.com, t.ours].map(q).join(','));
+  return '﻿' + out.join('\r\n');
+}
+// كشف ريمدي PDF (المالك 12-02): يُسلَّم لريمدي، وعليه شعار ريمدي وشعار RAX3D. شعار ريمدي ملف `remedy-logo.png` (مقصوص من عقده؛ استبدله بالأصلي إن توفر)، وإن تعذّر يُكتب اسمه نصًا.
+let remLogoImg = null;
+function getRemLogo() {
+  if (remLogoImg) return Promise.resolve(remLogoImg);
+  return new Promise(res => { const im = new Image(); im.onload = () => { remLogoImg = im; res(im); }; im.onerror = () => res(null); im.src = 'remedy-logo.png'; });
+}
+function remedyPdf(d, m) {
+  const fontReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 30px "IBM Plex Sans Arabic"'), document.fonts.load('400 24px "IBM Plex Sans Arabic"')]).catch(() => {}) : Promise.resolve();
+  return Promise.all([getLogo(), getRemLogo(), fontReady]).then(([logo, rlogo]) => {
+    const W = 1240, H = 1754, M = 80, R = W - M, rh = 54, PER = 15, F = '"IBM Plex Sans Arabic","Geeza Pro",Tahoma,Arial,sans-serif';
+    const GOLD = '#B8902A', GOLDL = '#E0B64A', CREAM = '#FBF5E6', LINE = '#D9D2C0', INK = '#1a1a1a', money = v => fmt(v) + ' ر.س';
+    const ls = (d.by[m] || []).slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)), t = remSum(ls), pages = Math.max(1, Math.ceil(ls.length / PER)), jp = [];
+    const mname = m === '0000-00' ? 'بدون تاريخ' : monthName(m);
+    for (let pg = 0; pg < pages; pg++) {
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+      const txt = (v, x, y, o = {}) => { c.font = (o.w || 400) + ' ' + (o.s || 24) + 'px ' + F; c.fillStyle = o.c || INK; c.textAlign = o.a || 'right'; c.direction = o.ltr ? 'ltr' : 'rtl'; c.textBaseline = 'middle'; let q = String(v); if (o.max) { while (c.measureText(q).width > o.max && q.length > 1) q = q.slice(0, -1); } c.fillText(q, x, y); };
+      const box = (x, y, w, hh, fill) => { if (fill) { c.fillStyle = fill; c.fillRect(x, y, w, hh); } c.strokeStyle = LINE; c.lineWidth = 1.5; c.strokeRect(x, y, w, hh); };
+      // الشعاران: RAX3D على اليمين وريمدي على اليسار، بينهما ×
+      const lh = 110;
+      if (logo) { const lw = lh * logo.width / logo.height; c.drawImage(logo, R - lw, 60, lw, lh); } else txt('RAX3D', R, 115, { s: 70, w: 700, c: GOLD, ltr: true });
+      if (rlogo) { const rw = Math.min(380, lh * rlogo.width / rlogo.height); c.drawImage(rlogo, M, 60 + (lh - rw * rlogo.height / rlogo.width) / 2, rw, rw * rlogo.height / rlogo.width); } else txt('ريمدي · Remedy', M, 115, { a: 'left', s: 50, w: 700, c: '#2f4a2f' });
+      txt('×', W / 2, 115, { a: 'center', s: 60, w: 700, c: GOLD });
+      c.fillStyle = GOLD; c.fillRect(M, 205, W - 2 * M, 5);
+      txt('كشف مبيعات ريمدي', W / 2, 262, { s: 44, w: 700, c: GOLD, a: 'center' });
+      txt(mname, W / 2, 312, { s: 32, w: 700, a: 'center' });
+      c.fillStyle = '#FFF6DC'; c.fillRect(M, 345, W - 2 * M, 50); c.strokeStyle = GOLD; c.lineWidth = 2; c.strokeRect(M, 345, W - 2 * M, 50);
+      txt('عمولة ريمدي ' + (REMEDY_RATE * 100) + '% من سعر القطعة دون التوصيل، شاملة الضريبة، على المبلغ المدفوع فعلًا بعد الخصم', W / 2, 370, { a: 'center', s: 22, w: 700, c: GOLD });
+      let y = 430;
+      const cols = [60, 140, 180, 300, 160, 170, 190], heads = ['#', 'الطلب', 'التاريخ', 'القطع', 'المدفوع', 'عمولة ريمدي', 'حصة RAX3D'], xs = []; let x = R; cols.forEach(w => { xs.push([x - w, w]); x -= w; });
+      const tot = cols.reduce((a, b) => a + b, 0), sc = (W - 2 * M) / tot; xs.length = 0; x = R; cols.forEach(w => { const cw = w * sc; xs.push([x - cw, cw]); x -= cw; });
+      c.fillStyle = '#111'; c.fillRect(M, y, W - 2 * M, rh); heads.forEach((hd, k) => txt(hd, xs[k][0] + xs[k][1] / 2, y + rh / 2, { a: 'center', c: GOLDL, w: 700, s: 22 })); y += rh;
+      ls.slice(pg * PER, pg * PER + PER).forEach((l, k) => {
+        const fill = k % 2 ? CREAM : '#fff'; xs.forEach(([cx, cw]) => box(cx, y, cw, rh, fill));
+        txt(pg * PER + k + 1, xs[0][0] + xs[0][1] / 2, y + rh / 2, { a: 'center', c: '#888', ltr: true, s: 20 });
+        txt('ORD-' + l.r.num, xs[1][0] + xs[1][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        txt(l.r.date || '', xs[2][0] + xs[2][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        txt(l.r.desc || '', xs[3][0] + xs[3][1] - 10, y + rh / 2, { max: xs[3][1] - 20, s: 20, c: '#555' });
+        txt(fmt(l.paid), xs[4][0] + xs[4][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        txt(fmt(l.com), xs[5][0] + xs[5][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22, w: 700 });
+        txt(fmt(l.ours), xs[6][0] + xs[6][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
+        y += rh;
+      });
+      if (pg === pages - 1) {
+        y += 36; const tw = 620, tl = 300;
+        [['عدد الطلبات', t.n, false], ['إجمالي المبيعات', money(t.paid), false], ['المستحق لريمدي (العمولة)', money(t.com), true], ['حصة RAX3D', money(t.ours), false]].forEach(([lab, v, hi]) => {
+          box(M + tw - tl, y, tl, rh, hi ? '#111' : '#F1ECE0'); txt(lab, M + tw - tl / 2, y + rh / 2, { a: 'center', w: 700, c: hi ? GOLDL : INK, s: 22 });
+          box(M, y, tw - tl, rh, hi ? '#111' : '#fff'); txt(v, M + (tw - tl) / 2, y + rh / 2, { a: 'center', w: 700, c: hi ? GOLDL : INK, ltr: true }); y += rh;
+        });
+        y += 70; c.strokeStyle = LINE; c.lineWidth = 2;
+        [[R - 340, 'اعتماد RAX3D'], [M + 20, 'اعتماد ريمدي']].forEach(([sx, lab]) => { c.beginPath(); c.moveTo(sx, y); c.lineTo(sx + 320, y); c.stroke(); txt(lab, sx + 160, y + 30, { a: 'center', s: 22, c: '#777' }); });
+      }
+      c.fillStyle = GOLD; c.fillRect(M, H - 110, W - 2 * M, 5);
+      txt('RAX3D × ريمدي — rax3d.com', W / 2, H - 75, { a: 'center', s: 24, w: 700, c: GOLD });
+      txt('صفحة ' + (pg + 1) + ' من ' + pages, W / 2, H - 40, { a: 'center', s: 20, c: '#777' });
+      const url = cv.toDataURL('image/jpeg', 0.9), bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      jp.push({ bytes, w: cv.width, h: cv.height, url });
+    }
+    return { blob: imagesToPdf(jp, 595.28, 841.89), preview: jp[0].url, previews: jp.map(x => x.url) };
+  });
+}
+function remedyShowPdf(d, m) {
+  const t = remSum(d.by[m] || []);
+  openFileSheet('كشف ريمدي ' + (m === '0000-00' ? '' : monthName(m)), 'عمولة ريمدي ' + fmt(t.com) + ' ريال'); fileCaption = '';
+  remedyPdf(d, m).then(o => fileReady(o.blob, 'RAX3D-Remedy-Statement-' + m + '.pdf', o.preview)).catch(e => { $('fileMsg').textContent = 'تعذّر تجهيز الـ PDF: ' + ((e && e.message) || e); });
+}
+function remedyRender() {
+  const box = document.getElementById('remedyBox'); if (!box) return;
+  const d = remedyData();
+  if (!d.rows.length) { box.innerHTML = '<div class="acctsum">🤝 <b>كشف ريمدي</b><br>ما فيه طلبات من ريمدي بعد (تظهر هنا الطلبات القادمة من رمز QR على رفّه، وتُحسب عمولته 25%).</div>'; return; }
+  if (!d.by[REM_M]) REM_M = d.months[0];
+  const paidM = remPaid(), all = remSum(d.ls);
+  const owe = remSum(d.months.filter(m => !paidM[m]).reduce((a, m) => a.concat(d.by[m]), [])), done = r2(all.com - owe.com);
+  const sel = d.by[REM_M], t = remSum(sel);
+  const mrows = d.months.map(m => { const x = remSum(d.by[m]); return `<tr><td>${m === '0000-00' ? 'بدون تاريخ' : esc(monthName(m))}</td><td>${x.n}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td><td><label><input type="checkbox" data-rpd="${m}"${paidM[m] ? ' checked' : ''}> سُدّد</label></td></tr>`; }).join('');
+  const orows = sel.slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).map(x => `<tr><td dir="ltr">ORD-${esc(String(x.r.num))}</td><td>${esc(x.r.date || '')}</td><td style="text-align:right">${x.r.cod ? '💵 ' : '💳 '}${esc(String(x.r.desc || '').slice(0, 60))}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td></tr>`).join('');
+  const th = 'style="text-align:center;padding:4px 6px;border-bottom:1px solid var(--line);color:var(--mute);font-weight:600"';
+  const tbl = 'style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:center;margin:6px 0"';
+  box.innerHTML = `<div class="acctsum">🤝 <b>كشف ريمدي</b> (عمولته 25% من سعر البيع بعد الخصم، شاملة الضريبة)
+    <div style="margin:6px 0">المجموع الكلي منذ البداية (${all.n} طلب): المبيعات <b>${fmt(all.paid)}</b> ريال · عمولة ريمدي <b>${fmt(all.com)}</b> · لـ RAX3D <b>${fmt(all.ours)}</b></div>
+    <div style="margin:6px 0">${owe.com > 0.005 ? '🔴 عليك لريمدي (غير مسدَّد): <b>' + fmt(owe.com) + '</b> ريال' : '✅ لا شيء مستحق لريمدي'}${done > 0.005 ? ' · سُدّد له: ' + fmt(done) + ' ريال' : ''}</div>
+    <table ${tbl}><thead><tr><th ${th}>الشهر</th><th ${th}>الطلبات</th><th ${th}>المبيعات</th><th ${th}>ريمدي</th><th ${th}>لنا</th><th ${th}></th></tr></thead><tbody>${mrows}</tbody></table>
+    <label style="display:block;margin-top:8px">تفاصيل شهر: <select id="remM">${d.months.map(m => `<option value="${m}"${m === REM_M ? ' selected' : ''}>${m === '0000-00' ? 'بدون تاريخ' : esc(monthName(m))}</option>`).join('')}</select></label>
+    <table ${tbl}><thead><tr><th ${th}>الطلب</th><th ${th}>التاريخ</th><th ${th}>القطع</th><th ${th}>المدفوع</th><th ${th}>ريمدي</th><th ${th}>لنا</th></tr></thead><tbody>${orows}
+    <tr style="font-weight:700"><td colspan="3">المجموع (${t.n})</td><td>${fmt(t.paid)}</td><td>${fmt(t.com)}</td><td>${fmt(t.ours)}</td></tr></tbody></table>
+    ${(() => { const q = remSplit(sel); return `<div style="font-size:12.5px;margin:4px 0">💳 بوابة: ${q.g.n} طلب، مبيعات ${fmt(q.g.paid)}، عمولة ريمدي <b>${fmt(q.g.com)}</b> · 💵 كاش: ${q.c.n} طلب، مبيعات ${fmt(q.c.paid)}، عمولة ريمدي <b>${fmt(q.c.com)}</b></div>`; })()}
+    ${d.voided ? `<div style="font-size:12px">🚫 مستبعد: ${d.voided} طلب ملغى أو مسترد.</div>` : ''}
+    <div class="acts" style="margin-top:8px"><button type="button" class="pdf" data-remcopy="1">📋 نسخ كشف الشهر</button><button type="button" class="pdf" data-rempdf="1">📄 كشف PDF لريمدي (الشهر المحدد)</button><button type="button" class="pdf" data-remcsv="1">⬇️ تنزيل Excel (كل الأشهر)</button></div>
+    <div style="font-size:11.5px;margin-top:6px">علامة «سُدّد» تُحفظ على هذا الجهاز فقط. العمولة على سعر القطعة دون التوصيل.</div></div>`;
+}
+document.getElementById('remedyBox').addEventListener('change', e => {
+  if (e.target.id === 'remM') { REM_M = e.target.value; remedyRender(); return; }
+  const c = e.target.closest('[data-rpd]'); if (!c) return;
+  const p = remPaid(); if (c.checked) p[c.dataset.rpd] = 1; else delete p[c.dataset.rpd];
+  try { localStorage.setItem(REM_PAID_KEY, JSON.stringify(p)); } catch (_) {} remedyRender();
+});
+document.getElementById('remedyBox').addEventListener('click', e => {
+  const d = remedyData();
+  if (e.target.closest('[data-remcopy]')) { const tx = remedyText(d, REM_M); try { navigator.clipboard.writeText(tx).then(() => toast('نُسخ كشف ريمدي ✔'), () => toast('تعذّر النسخ')); } catch (_) { toast('تعذّر النسخ'); } }
+  if (e.target.closest('[data-rempdf]')) { remedyShowPdf(d, REM_M); }
+  if (e.target.closest('[data-remcsv]')) { const blob = new Blob([remedyCsv(d)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'RAX3D-Remedy-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+});
 function ordRender() {
   if (typeof DATA === 'undefined' || !DATA) return;
   try { renderAcctSum(); } catch (e) {}
+  try { remedyRender(); } catch (e) {}
   SPM = spendByPhone(DATA.log);
   const all = ordAll(), live = all.filter(isLive), c = [0, 0, 0, 0, 0]; live.forEach(r => { c[ordSt(r)]++; });
   const canc = all.length - live.length; if (!canc) ORD_FS.delete(9);
   const lv = live.filter(r => !r._pending), npaid = lv.filter(r => r.paid).length, nunp = lv.length - npaid, nacct = lv.filter(r => !r.acct).length;   // فلتر «دفع العميل» (علامة 💰 على الفاتورة)
-  document.getElementById('ordFilter').innerHTML = [['الكل', all.length, -1]].concat(STAGES.map((n, i) => [n, c[i], i]), canc ? [['🚫 ملغاة', canc, 9]] : [], [['💰 دفع العميل', npaid, 10], ['⏳ لم يدفع', nunp, 11], ['🏦 لم يدخل الحساب', nacct, 12]]).map(([n, k, i]) => `<button type="button" data-of="${i}" class="${(i < 0 ? !ORD_FS.size : ORD_FS.has(i)) ? 'save' : 'ghost'}${i >= 10 ? ' adm' : ''}">${esc(n)}<b>${k}</b></button>`).join('');
+  document.getElementById('ordFilter').innerHTML = [['الكل', all.length, -1]].concat(STAGES.map((n, i) => [n, c[i], i]), canc ? [['🚫 ملغاة', canc, 9]] : [], [['💰 دفع العميل', npaid, 10], ['⏳ لم يدفع', nunp, 11], ['🏦 لم يدخل الحساب', nacct, 12]]).map(([n, k, i]) => `<button type="button" data-of="${i}" class="${(i < 0 ? !ORD_FS.size : ORD_FS.has(i)) ? 'save' : 'ghost'}${i >= 10 ? ' adm' : ''}">${esc(n)}<b>${k}</b></button>`).join('')
+    + `<button type="button" data-orem="1" class="${ORD_REM ? 'save' : 'ghost'}">🤝 ريمدي<b>${all.filter(isRem).length}</b></button>`;
   const q = document.getElementById('q').value.trim().toLowerCase(), oq = document.getElementById('oq').value.replace(/[^0-9]/g, '');
   const rows = all.filter(r => {
+    if (ORD_REM && !isRem(r)) return false;
     if (oq) return String(r.num) === oq;
     if (q && !((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '') + ' ' + (r.code || '')).toLowerCase().includes(q)) return false;
     return ordFilterOk(r);
@@ -1904,7 +2056,7 @@ async function ordSetStage(num, st) {   // يكتب المرحلة في المل
   ORD_ST[String(num)] = { st: st };
   try { const db = loadDb(); if (db.role === 'admin') { const r = db.log.find(x => Number(x.num) === Number(num)); if (r) { r.stage = st; saveDb(db); publishPointsSoon(); } } } catch (e) {}
 }
-document.getElementById('ordFilter').addEventListener('click', e => { const b = e.target.closest('[data-of]'); if (!b) return; const k = +b.dataset.of; if (k < 0) ORD_FS.clear(); else if (ORD_FS.has(k)) ORD_FS.delete(k); else ORD_FS.add(k); ORD_LIM = 40; ordRender(); });
+document.getElementById('ordFilter').addEventListener('click', e => { const o = e.target.closest('[data-orem]'); if (o) { ORD_REM = !ORD_REM; ORD_LIM = 40; ordRender(); return; } const b = e.target.closest('[data-of]'); if (!b) return; const k = +b.dataset.of; if (k < 0) ORD_FS.clear(); else if (ORD_FS.has(k)) ORD_FS.delete(k); else ORD_FS.add(k); ORD_LIM = 40; ordRender(); });
 document.getElementById('q').oninput = () => { ORD_LIM = 40; ordRender(); };
 document.getElementById('oq').oninput = () => { const o = document.getElementById('oq'); o.value = o.value.replace(/[^0-9]/g, ''); ORD_LIM = 40; ordRender(); };
 // أزرار بطاقة الطلب: إرسال للعميل بواتساب برابط المتابعة (للطلبات التي لها جوال صالح)، تعديل، ملصق QR، PDF، وعلامات الدعم الفني
@@ -3193,13 +3345,13 @@ function lastMonths(n) {   // آخر n أشهر (حتى لو ما فيها مب�
   for (let k = n - 1; k >= 0; k--) { const d = new Date(y, m - 1 - k, 1); out.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
   return out;
 }
-function monthTotals(ym) { const rs = DATA.log.filter(r => isLive(r) && String(r.date).startsWith(ym)); return { n: rs.length, sales: rs.reduce((a, r) => a + (+r.total || 0), 0), profit: rs.reduce((a, r) => a + (+r.profit || 0), 0) }; }
+function monthTotals(ym) { const rs = scLog().filter(r => isLive(r) && String(r.date).startsWith(ym)); return { n: rs.length, sales: rs.reduce((a, r) => a + (+r.total || 0), 0), profit: rs.reduce((a, r) => a + (+r.profit || 0), 0) }; }
 function lastDays(n) {   // آخر n أيام (تنتهي باليوم)، كل يوم بصيغة YYYY-MM-DD
   const out = [];
   for (let k = n - 1; k >= 0; k--) { const d = new Date(DATA.today + 'T00:00:00'); d.setDate(d.getDate() - k); out.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); }
   return out;
 }
-function dayTotals(day) { const rs = DATA.log.filter(r => isLive(r) && r.date === day); return { n: rs.length, sales: rs.reduce((a, r) => a + (+r.total || 0), 0), profit: rs.reduce((a, r) => a + (+r.profit || 0), 0), loss: rs.reduce((a, r) => a + Math.max(0, gapOf(r)), 0) }; }
+function dayTotals(day) { const rs = scLog().filter(r => isLive(r) && r.date === day); return { n: rs.length, sales: rs.reduce((a, r) => a + (+r.total || 0), 0), profit: rs.reduce((a, r) => a + (+r.profit || 0), 0), loss: rs.reduce((a, r) => a + Math.max(0, gapOf(r)), 0) }; }
 function chartSvg(labels, a, b, c, e) {   // أعمدة: المبيعات (ذهبي) وصافي الربح (أخضر) والخسارة (أحمر)
   const W = 340, H = 190, top = 22, base = 166, n = labels.length, slot = (W - 20) / n, bw = Math.min(16, slot / (e ? 4 : 3) - 2);
   const max = Math.max(1, ...a, ...b.map((v, i) => v + (c[i] || 0)), ...c, ...(e || [])), hgt = v => Math.max(0, v) / max * (base - top);
@@ -3261,7 +3413,7 @@ function outColourToast() {   // بعد حفظ الجرد: لون صار «نف�
   if (fresh.length) toast('🎨 نفد ' + fresh.join('، ') + ' وعليه طلبات مفتوحة: راجع الإحصائيات');
 }
 function dashHtml() {
-  const t = DATA.today, live = DATA.log.filter(isLive), sum = (rs, k) => rs.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+  const t = DATA.today, live = scLog().filter(isLive), sum = (rs, k) => rs.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const cur = live.filter(r => r.date >= dayOff(t, 6) && r.date <= t), prev = live.filter(r => r.date >= dayOff(t, 13) && r.date <= dayOff(t, 7));
   const pc = sum(cur, 'profit'), pp = sum(prev, 'profit'), ch = pp > 0 ? Math.round((pc - pp) / pp * 100) : null;
   const trend = ch === null ? '<span style="color:var(--mute)">لا يوجد أسبوع سابق للمقارنة</span>' : `<span style="color:${ch >= 0 ? 'var(--good,#4CAF50)' : 'var(--bad,#e5533d)'}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch)}% عن الأسبوع الماضي (${fmt(pp)})</span>`;
@@ -3283,6 +3435,12 @@ function dashHtml() {
   ${ordCard}${econ}
   <div class="period"><h3>🔔 تنبيهات</h3>${al.length ? al.map(x => '<p style="margin:0 0 8px;line-height:1.8;font-size:13px">' + x + '</p>').join('') : '<p class="hint" style="margin:0">✅ لا توجد تنبيهات: لا نقص في الألوان ولا طلبات متأخرة.</p>'}</div>`;
 }
+function remStatCard() {   // بطاقة «ربح ريمدي»: المبيعات، العمولة، الصافي لنا (كل الفواتير السليمة)
+  const rs = DATA.log.filter(r => isLive(r) && isRem(r)); if (!rs.length) return SC === 'rem' ? '<div class="period"><h3>🤝 ريمدي</h3><p class="hint" style="margin:0">لا فواتير من باركود ريمدي بعد.</p></div>' : '';
+  const t = DATA.today, m = t.slice(0, 7), sum = (a, f) => a.reduce((x, r) => x + f(r), 0), blk = (n, a) => `<div class="period"><h3>${n}</h3><div class="kv"><div>الفواتير<b>${a.length}</b></div><div>مبيعات ريمدي<b>${fmt(sum(a, r => r2(remBase(r))))}</b></div><div>عمولة ريمدي (25%)<b style="color:#e08a2e">${fmt(sum(a, remComm))}</b></div><div>ربحنا قبل العمولة<b>${fmt(sum(a, r => Number(r.profit) || 0))}</b></div><div>صافي ربحنا بعد العمولة<b style="color:var(--good)">${fmt(sum(a, r => (Number(r.profit) || 0) - remComm(r)))}</b></div></div></div>`;
+  return blk('🤝 ربح ريمدي — هذا الشهر', rs.filter(r => String(r.date).startsWith(m))) + blk('🤝 ربح ريمدي — الإجمالي', rs);
+}
+document.addEventListener('click', e => { const b = e.target.closest('#statSc [data-sc]'); if (!b) return; SC = b.dataset.sc; renderStats(); });
 function renderStats() {
   try { initRepDates(); } catch (e) {}
   const t = DATA.today, [y, m] = t.split('-');
@@ -3293,12 +3451,13 @@ function renderStats() {
     ['شهري (هذا الشهر)', r => r.date.startsWith(y + '-' + m)],
     ['سنوي (هذه السنة)', r => r.date.startsWith(y)]
   ];
-  try { $('statDash').innerHTML = dashHtml(); } catch (e) { $('statDash').innerHTML = ''; }
+  try { $('statSc').innerHTML = scBar() + (SC !== 'all' ? '' : '') ; } catch (e) {}
+  try { $('statDash').innerHTML = remStatCard() + dashHtml(); } catch (e) { $('statDash').innerHTML = ''; }
   try { renderPoll(); } catch (e) {}
   try { renderLoy(); } catch (e) {}
   $('statList').innerHTML = statsChartHtml();
   $('statPeriods').innerHTML = periods.map(([name, f]) => {
-    const rs = DATA.log.filter(r => isLive(r) && f(r)), s = k => rs.reduce((a, r) => a + r[k], 0);
+    const rs = scLog().filter(r => isLive(r) && f(r)), s = k => rs.reduce((a, r) => a + r[k], 0);
     return `<div class="period"><h3>${name}</h3><div class="kv">
       <div>الفواتير<b>${rs.length}</b></div><div>القطع<b>${s('qty')}</b></div><div>المبيعات<b>${fmt(s('total'))}</b></div>
       <div>الخصومات<b>${fmt(s('disc'))}</b></div><div>خصم عن المقترح<b>${fmt(rs.reduce((t, r) => t + Math.max(0, gapOf(r)), 0))}</b></div><div>صافي الربح<b>${fmt(s('profit'))}</b></div>
@@ -3491,16 +3650,19 @@ function savePdf(num, cap) {
   });
 }
 // ===== السجل (11-21): أرشيف نظيف للقراءة فقط؛ الإدارة والمتابعة والتعديل في تبويب «الطلبات» =====
-let LOG_LIM = 60;
+let LOG_LIM = 60, LOG_SC = 'all';
 function renderLog() {
   if (!DATA) return;
   const q = $('lq').value.trim().toLowerCase(), all = DATA.log.slice().sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0));
-  const rows = all.filter(r => !q || ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '')).toLowerCase().includes(q));
+  const remN = all.filter(isRem).length;
+  $('logSc').innerHTML = [['all', '🔀 راكس + ريمدي مع بعض', all.length], ['rem', '🤝 سجل ريمدي', remN], ['rax', 'راكس فقط', all.length - remN]].map(([k, n, c]) => `<button type="button" data-lsc="${k}" class="${LOG_SC === k ? 'save' : 'ghost'}">${n}<b>${c}</b></button>`).join('');
+  const rows = all.filter(r => (LOG_SC === 'all' || (LOG_SC === 'rem') === isRem(r)) && (!q || ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '')).toLowerCase().includes(q)));
   const shown = rows.slice(0, LOG_LIM), live = rows.filter(isLive), sale = live.reduce((a, r) => a + (Number(r.total) || 0), 0);
   $('logCount').innerHTML = rows.length ? `${rows.length} فاتورة<span class="adm"> · المبيعات ${fmt(sale)} ريال</span>` : '';
-  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${esc(r.desc || '')}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button></div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
+  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isRem(r) ? ' <img src="remedy-logo.png" alt="ريمدي" style="height:16px;vertical-align:middle">' : ''}${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${esc(r.desc || '')}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button></div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
     : '<div class="empty">' + (q ? 'لا توجد فاتورة تطابق البحث' : 'لا توجد فواتير بعد.') + '</div>';
 }
+$('logSc').addEventListener('click', e => { const b = e.target.closest('[data-lsc]'); if (!b) return; LOG_SC = b.dataset.lsc; LOG_LIM = 60; renderLog(); });
 $('lq').oninput = () => { LOG_LIM = 60; renderLog(); };
 $('logList').addEventListener('click', e => { if (e.target.closest('[data-lmore]')) { LOG_LIM += 60; renderLog(); return; } const b = e.target.closest('[data-dl]'); if (b) savePdf(b.dataset.num); });
 // سجل الفواتير (Excel)
