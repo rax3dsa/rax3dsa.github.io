@@ -372,7 +372,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <div class="adm" id="remedyBox"></div>
     <div class="adm" id="remAnnex"></div>
     <div class="adm" id="remInv"></div>
-    <div class="acctsum adm" style="margin:8px 0">🤝 <b>الطلبات الخاصة (بند 5)</b><div style="font-size:12.5px;margin-top:4px">لو زبون طلب قطعة خاصة عن طريق رابط ريمدي أو كود REMEDY أو تواصل معنا من رفّ ريمدي: افتح الفاتورة في «الطلبات» وفعّل <b>«🤝 طلب خاص من ريمدي (بند 5)»</b> فتنحسب من مبيعات ريمدي وعليها العمولة تلقائيًا، وتظهر في الكشف بوسم «خاص».</div></div>
+    <div class="acctsum adm" style="margin:8px 0">🤝 <b>الطلبات الخاصة (بند 2.5)</b><div style="font-size:12.5px;margin-top:4px">لو زبون طلب قطعة خاصة عن طريق رابط ريمدي أو كود REMEDY أو تواصل معنا من رفّ ريمدي: افتح الفاتورة في «الطلبات» وفعّل <b>«🤝 طلب خاص من ريمدي (بند 2.5)»</b> فتنحسب من مبيعات ريمدي وعليها العمولة تلقائيًا، وتظهر في الكشف بوسم «خاص».</div></div>
     <div class="ocnt" id="remCount"></div>
     <div id="remList"></div>
     <div class="tools"><button class="ghost" id="remToOrders" type="button">📦 افتح طلبات ريمدي كبطاقات (للإدارة)</button><button class="ghost adm" id="dlRem" type="button">💾 حفظ سجل Remedy (Excel)</button></div>
@@ -486,7 +486,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <textarea id="cuDesc" placeholder="وصف الطلب: ماذا سنطبع، المقاس، الألوان…" rows="4" maxlength="1200" style="margin-top:8px"></textarea>
     <input id="cuPrice" type="number" inputmode="numeric" min="1" max="50000" step="1" placeholder="سعر الطلب بالريال (التوصيل يُضاف حسب اختيار العميل)" style="margin-top:8px">
     <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><label class="ghost" style="margin:0;text-align:center;cursor:pointer;flex:1">📷 صورة (اختياري)<input id="cuImg" type="file" accept="image/*" hidden></label><span class="hint" id="cuImgN" style="flex:1"></span></div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="cuRem" style="width:auto;margin:0"> 🤝 طلب خاص من ريمدي (بند 5): يُحسب من مبيعات ريمدي وعليه العمولة</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="cuRem" style="width:auto;margin:0"> 🤝 طلب خاص من ريمدي (بند 2.5): يُحسب من مبيعات ريمدي وعليه العمولة</label>
     <button class="save" id="cuMake" style="margin-top:12px">إنشاء الرابط</button>
     <p class="hint" id="cuMsg" style="margin:8px 0 0"></p>
     <div id="cuOut" hidden style="margin-top:10px"></div>
@@ -784,7 +784,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '185';
+const APP_VERSION = '186';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1665,7 +1665,7 @@ const API = {
   async markInvoice(d) {   // v99: علامتا الدعم الفني (دفع العميل / أُدخل للحساب) — للتتبع فقط، لا تدخل في أي حساب أو توزيع
     const db = loadDb(); if (db.role !== 'admin') throw new Error('NOT_ADMIN');
     const r = db.log.find(x => rk(x) === d.key); if (!r) throw new Error('الفاتورة غير موجودة');
-    if (d.field === 'remsp') {   // بند 5 من اتفاقية ريمدي: طلب خاص جاء عن طريق ريمدي (رابطه أو كوده أو رفّه) يُحسب من مبيعات ريمدي وعليه العمولة
+    if (d.field === 'remsp') {   // بند 2.5 من اتفاقية ريمدي: طلب خاص جاء عن طريق ريمدي (رابطه أو كوده أو رفّه) يُحسب من مبيعات ريمدي وعليه العمولة
       if (d.on) { r.src = 'REMEDY'; r.spc = 1; } else if (r.spc) { delete r.src; delete r.spc; }
       saveDb(db); return { ok: true };
     }
@@ -1886,7 +1886,7 @@ function ordCard(r, bal) {
   const pay = r.online || pend ? ordPay(r) + ' · ' + ordMode(r) : (r.pay && PAY_LBL[r.pay] ? '💳 ' + PAY_LBL[r.pay] : '');
   const wa = live && (r.online || ordWaPhone(r.phone));
   const prn = PRINTERS.length > 1 && !pend ? `<label>🖨 الطابعة <select data-prn data-key="${K}"><option value="">غير محدد</option>${PRINTERS.map(p => `<option${r.printer === p ? ' selected' : ''}>${p}</option>`).join('')}</select></label>` : '';
-  const marks = pend ? '' : `<label><input type="checkbox" data-mk="paid" data-key="${K}"${r.paid ? ' checked' : ''}> 💰 دفع العميل</label><label><input type="checkbox" data-mk="acct" data-key="${K}"${r.acct ? ' checked' : ''}> 🏦 أُدخل للحساب</label>` + (live ? `<label><input type="checkbox" data-mk="remsp" data-key="${K}"${r.src === 'REMEDY' ? ' checked' : ''}${r.src === 'REMEDY' && !r.spc ? ' disabled' : ''}> 🤝 طلب خاص من ريمدي (بند 5)</label>` : '');
+  const marks = pend ? '' : `<label><input type="checkbox" data-mk="paid" data-key="${K}"${r.paid ? ' checked' : ''}> 💰 دفع العميل</label><label><input type="checkbox" data-mk="acct" data-key="${K}"${r.acct ? ' checked' : ''}> 🏦 أُدخل للحساب</label>` + (live ? `<label><input type="checkbox" data-mk="remsp" data-key="${K}"${r.src === 'REMEDY' ? ' checked' : ''}${r.src === 'REMEDY' && !r.spc ? ' disabled' : ''}> 🤝 طلب خاص من ريمدي (بند 2.5)</label>` : '');
   const gift = live && r.gift ? `<label><input type="checkbox" data-mk="giftdone" data-key="${K}"${r.giftdone ? ' checked' : ''}> 🎁 هدية مفاجأة (وصل العميل للمستوى ${esc(r.gift)}) تم تسليمها</label>` : '';
   return `<div class="row"${loss ? ' style="border-color:var(--bad)"' : ''}>
     <div class="row-h"><b>${esc(r.client || 'بدون اسم')}</b><span class="amt"${!live ? ' style="text-decoration:line-through;opacity:.55"' : ''}>${fmt(Number(r.total) || 0)} ريال</span></div>
@@ -2046,7 +2046,7 @@ document.getElementById('remedyBox').addEventListener('click', e => {
   if (e.target.closest('[data-remcsv]')) { const blob = new Blob([remedyCsv(d)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'RAX3D-Remedy-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
 });
 // ===== تبويب ريمدي: كل ما يخص ريمدي في مكان واحد (12-06). الكشف والعمولة للدعم الفني فقط؛ مدخل البيانات يرى الطلبات والمبالغ بلا عمولة =====
-// ===== ملحق قائمة المنتجات (اتفاقية Remedy بند 3): كل قطعة تدخل المحل تُكتب باسمها وعددها وسعرها ويوقّع الطرفان عند التسليم =====
+// ===== ملحق قائمة المنتجات (اتفاقية Remedy بند 1.3): كل قطعة تدخل المحل تُكتب باسمها وعددها وسعرها ويوقّع الطرفان عند التسليم =====
 const REM_AN_KEY = 'rax3d_remannex'; let REM_AN = null, REM_AN_EDIT = null;
 function remAnLocal() { try { const v = JSON.parse(localStorage.getItem(REM_AN_KEY) || 'null'); return v && Array.isArray(v.rows) ? Object.assign({ inv: {} }, v) : { v: 1, rows: [], inv: {} }; } catch (e) { return { v: 1, rows: [], inv: {} }; } }
 async function remAnLoad() {
@@ -2156,7 +2156,7 @@ function remInvRender() {
   const an = REM_AN || remAnLocal(), m = REM_INV_M || todayStr().slice(0, 7), sv = (an.inv && an.inv[m]) || { rows: {}, rep: {}, note: '' };
   const names = [...new Set(an.rows.map(r => r.n).concat(Object.keys(sv.rows || {})))];
   const t = remSum(remedyData().by[m] || []), th = 'style="text-align:center;padding:4px 6px;border-bottom:1px solid var(--line);color:var(--mute);font-weight:600"';
-  const ls = remedyData().by[m] || [];   // «انباع» تلقائي: قطع طلبات ريمدي (باركود أو NFC أو بند 5) تُجمع من الفواتير نفسها، تقدّر على الاسم
+  const ls = remedyData().by[m] || [];   // «انباع» تلقائي: قطع طلبات ريمدي (باركود أو NFC أو بند 2.5) تُجمع من الفواتير نفسها، تقدّر على الاسم
   const soldAuto = n => { const k = normName(n); let q = 0; ls.forEach(x => { const r = x.r, its = r.items || [], flagged = its.some(i => i.rm), all = r.spc || (!flagged && r.pickupAt !== 'ريمدي (جزئي)'); its.forEach(i => { if (!(i.rm || all)) return; const d = normName(i.desc); if (d && k && (d.includes(k) || k.includes(d))) q += Number(i.q) || 0; }); }); return q; };
   const ent = n => an.rows.filter(r => r.n === n && String(r.d).slice(0, 7) === m).reduce((a, r) => a + r.q, 0);
   const prevEnd = n => { const pm = (() => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })(); const p = an.inv && an.inv[pm] && an.inv[pm].rows && an.inv[pm].rows[n]; return p && p.e !== undefined && p.e !== '' ? p.e : ''; };
