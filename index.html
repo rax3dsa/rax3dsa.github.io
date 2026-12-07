@@ -2345,8 +2345,18 @@ function stageWaSheet(num, st) {
   const txt = 'أهلاً ' + (r.client || '') + '، ' + STAGE_WA[st](num) + (pl.length ? '\n' + (pl.length > 1 ? 'قيّم كل قطعة من هنا:\n' + pl.map(x => x.n + '\n' + x.u).join('\n') : 'قيّم قطعتك من هنا:\n' + pl[0].u) + '\n(اكتب رقم جوالك فقط ليفتح تقييمك)' : '\nتابع طلبك من هنا:\n' + TRACK_URL(num));
   let el = document.getElementById('stgSheet');
   if (!el) { el = document.createElement('div'); el.className = 'sheet'; el.id = 'stgSheet'; document.body.appendChild(el); el.addEventListener('click', e => { if (e.target === el) el.classList.remove('on'); }); }
-  el.innerHTML = '<div class="box"><h2>أبلغ العميل بالمرحلة؟</h2><p style="margin:0 0 8px"><b>' + esc(r.client || '') + '</b> · ORD-' + esc(String(num)) + ' → ' + esc(STAGES[st]) + '</p><p style="white-space:pre-wrap;font-size:14px;color:var(--mute);border:1px solid var(--line,#333);border-radius:12px;padding:10px">' + esc(txt) + '</p><button type="button" class="save" id="stgGo">💬 أرسل للعميل على واتساب</button><button type="button" class="ghost" id="stgX">لاحقاً</button></div>';
+  el.innerHTML = '<div class="box"><h2>أبلغ العميل بالمرحلة؟</h2><p style="margin:0 0 8px"><b>' + esc(r.client || '') + '</b> · ORD-' + esc(String(num)) + ' → ' + esc(STAGES[st]) + '</p><p style="white-space:pre-wrap;font-size:14px;color:var(--mute);border:1px solid var(--line,#333);border-radius:12px;padding:10px">' + esc(txt) + '</p><button type="button" class="save" id="stgGo">💬 أرسل للعميل على واتساب</button><button type="button" class="ghost" id="stgPush">🔔 إشعار على جوال العميل (إن فعّله)</button><button type="button" class="ghost" id="stgX">لاحقاً</button></div>';
   el.querySelector('#stgGo').onclick = () => { window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(txt), '_blank'); el.classList.remove('on'); };
+  el.querySelector('#stgPush').onclick = async function () {   // إشعار تطبيق المتجر للعميل (نص ثابت من الـ worker؛ يصل فقط لمن فعّله من صفحة متابعة الطلب)
+    const btn = this; btn.disabled = true;
+    try {
+      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null, sub = reg && await reg.pushManager.getSubscription();
+      if (!sub || Notification.permission !== 'granted') return toast('فعّل إشعارات جوالك أولًا من قسم الطلبات (زر تفعيل الإشعارات)');
+      const j = await fetch(PUSH_API + '/push/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint, n: Number(num), st: st, phone: r.phone }) }).then(x => x.json()).catch(() => null);
+      if (j && j.ok) { toast(j.sent ? '✔ وصل الإشعار لجوال العميل' : 'العميل ما فعّل إشعارات المتجر، أرسل له واتساب'); if (j.sent) el.classList.remove('on'); }
+      else toast('تعذّر إرسال الإشعار' + (j && j.reason === 'order' ? ': الطلب غير مرتبط بهذا الجوال' : j && j.reason === 'limit' ? ': تجاوزت الحد في الساعة' : ''));
+    } catch (e) { toast('تعذّر إرسال الإشعار'); } finally { btn.disabled = false; }
+  };
   el.querySelector('#stgX').onclick = () => el.classList.remove('on');
   el.classList.add('on');
 }
