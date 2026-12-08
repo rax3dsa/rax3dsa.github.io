@@ -785,7 +785,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '187';
+const APP_VERSION = '188';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -850,7 +850,15 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 const todayStr = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
 const R2 = v => Math.round(Number(v || 0) * 100) / 100;
 const rk = r => (r.by || 'admin') + ':' + r.num;   // مفتاح الفاتورة (مين أنشأها + رقمها)
-const normN = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+// أسماء القطع القديمة ← الجديدة (الموقع صار بأسماء وصفية 12-08): الفواتير والقطع المحفوظة بالاسم القديم تبقى تطابق الجديد (السعر المقترح وكلفة طلبات المتجر).
+const NAME_ALIAS = (() => {
+  const P = { 'قاطعة كوكيز هارلي': 'قاطعة كوكيز مجنّحة', 'ساعة هارلي ديفيدسون الجدارية': 'ساعة جدارية لعشاق الدراجات', 'صينية هارلي لحفظ الأغراض': 'صينية مجنّحة لحفظ الأغراض', 'مجسم هارلي المتحرك': 'مجسم الدراجين المتحرك', 'لوحة ميكي وميني الجدارية': 'لوحة الفأرين الجدارية', 'لوحة سنوبي تشيل': 'لوحة تشيل الجدارية', 'كوب أقلام أفنجرز': 'كوب أقلام الأبطال', 'كأس بطولة FNCS': 'كأس البطولة', 'خاتم الفانوس الأخضر': 'خاتم الفانوس', 'سبينر البات مان': 'سبينر الخفاش', 'سبينر الباتارنج': 'سبينر الخفاش', 'كوب ويلسون تيكي': 'كوب تيكي بالوجه', 'حامل البرينجلز مع صينية': 'حامل العلب الأسطوانية مع صينية' };
+  const D = 'نيقوشيتر لأومني دريبر xBloom', M = {};
+  Object.keys(P).forEach(k => { M[k.toLowerCase()] = P[k].toLowerCase(); });
+  ['', ' (تصميم 1)', ' (تصميم 2)'].forEach(s => { ['أومني دريبر (نيقوشيتر) xBloom Studio', 'أومني دريبر 2 (نيقوشيتر) xBloom Studio'].forEach(o => { M[(o + s).toLowerCase()] = (D + s).toLowerCase(); }); });
+  return M;
+})();
+const normN = t => { const s = String(t || '').trim().replace(/\s+/g, ' ').toLowerCase(); return NAME_ALIAS[s] || s; };
 function upsertCat(list, c) { const k = list.findIndex(x => normN(x.desc) === normN(c.desc)); if (k >= 0) list[k] = c; else list.push(c); }
 async function hashPin(p) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rax3d:' + p));
@@ -955,7 +963,7 @@ let SITEP = null; try { SITEP = JSON.parse(localStorage.getItem(SITEP_KEY) || 'n
 function siteLine(it) {
   if (!SITEP || !SITEP.p || it.type === 'مجموعة') return null;
   let id = it.pid && SITEP.p[it.pid] ? it.pid : '';
-  if (!id) { const nm = String(it.desc || '').split(' — ')[0].replace(/^طلب خاص:\s*/, '').trim().replace(/\s+/g, ' ').toLowerCase(); id = (SITEP.n || {})[nm] || ''; }
+  if (!id) { const nm0 = String(it.desc || '').split(' — ')[0].replace(/^طلب خاص:\s*/, '').trim().replace(/\s+/g, ' ').toLowerCase(), nm = NAME_ALIAS[nm0] || nm0; id = (SITEP.n || {})[nm] || ''; }
   const p = id && SITEP.p[id]; return p && p[0] > 0 ? p : null;
 }
 async function loadSitePrices(force) {
@@ -2745,7 +2753,7 @@ function updateTotals() {
   if (de) { de.hidden = !(dep > 0); de.textContent = dep > 0 ? '🤝 طلب جملة — عربون ' + DEP_PCT + '%: ' + fmt(dep) + ' ريال · المتبقي ' + fmt(t - dep) : ''; }
 }
 
-const normName = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+const normName = t => { const s = String(t || '').trim().replace(/\s+/g, ' ').toLowerCase(); return NAME_ALIAS[s] || s; };
 function findCat(desc) {
   const n = normName(desc);
   return n && DATA && DATA.catalog ? DATA.catalog.find(c => normName(c.desc) === n) : null;
