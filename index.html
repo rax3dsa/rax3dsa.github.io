@@ -785,7 +785,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '190';
+const APP_VERSION = '191';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -3656,6 +3656,15 @@ function itemQty(rs) {   // الأكثر مبيعًا بالعدد؛ الاسم 
   rs.forEach(r => (r.items || []).forEach(i => { const k = String(i.desc || '').split(' — ')[0].trim(); if (!k) return; const o = m.get(k) || { n: k, q: 0, v: 0, o: 0 }; o.q += Number(i.q) || 0; o.v += Number(i.line) || 0; o.o++; m.set(k, o); }));
   return [...m.values()].sort((a, b) => b.q - a.q || b.v - a.v);
 }
+function colorQty(rs) {   // الأكثر مبيعًا بالعدد حسب اللون؛ السطر متعدد الألوان يُحسب لكل لون فيه
+  const m = new Map();
+  rs.forEach(r => (r.items || []).forEach(i => { const cs = String(i.color || '').split(/[،,+]|\s—\s/).map(x => x.trim()).filter(Boolean); if (!cs.length) return; cs.forEach(c => { const o = m.get(c) || { n: c, q: 0, o: 0 }; o.q += Number(i.q) || 0; o.o++; m.set(c, o); }); }));
+  return [...m.values()].sort((a, b) => b.q - a.q || b.o - a.o);
+}
+function topColorHtml(title, rs) {
+  const top = colorQty(rs).slice(0, 8), mx = top.length ? top[0].q || 1 : 1;
+  return `<div class="period"><h3>${title}</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">· ${x.o} فاتورة</span></span><b style="direction:ltr">× ${x.q}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.q / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات بألوان مسجّلة.</p>'}</div>`;
+}
 function topSoldHtml(title, rs) {
   const top = itemQty(rs).slice(0, 7), mx = top.length ? top[0].q || 1 : 1;
   return `<div class="period"><h3>${title}</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">· ${x.o} فاتورة · ${fmt(x.v)} ر.س</span></span><b style="direction:ltr">× ${x.q}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.q / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات.</p>'}</div>`;
@@ -3680,7 +3689,7 @@ function dashHtml() {
     <div style="font-size:13px;margin:4px 0 10px">${trend}</div>
     <div class="kv"><div>الفواتير<b>${cur.length}</b></div><div>المبيعات<b>${fmt(sum(cur, 'total'))}</b></div><div>متوسط الفاتورة<b>${cur.length ? fmt(sum(cur, 'total') / cur.length) : 0}</b></div></div></div>
   <div class="period"><h3>🏆 القطع الأكثر ربحًا (آخر 30 يومًا)</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">× ${x.q}</span></span><b style="direction:ltr">${fmt(x.p)}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.p / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات في آخر 30 يومًا.</p>'}</div>
-  ${topSoldHtml('🔥 الأكثر مبيعًا بالعدد (آخر 30 يومًا)', live.filter(r => r.date >= dayOff(t, 29) && r.date <= t))}${topSoldHtml('🔥 الأكثر مبيعًا بالعدد (الإجمالي)', live)}
+  ${topSoldHtml('🔥 الأكثر مبيعًا بالعدد (آخر 30 يومًا)', live.filter(r => r.date >= dayOff(t, 29) && r.date <= t))}${topSoldHtml('🔥 الأكثر مبيعًا بالعدد (الإجمالي)', live)}${topColorHtml('🎨 الأكثر مبيعًا حسب اللون (آخر 30 يومًا)', live.filter(r => r.date >= dayOff(t, 29) && r.date <= t))}${topColorHtml('🎨 الأكثر مبيعًا حسب اللون (الإجمالي)', live)}
   ${ordCard}${econ}
   <div class="period"><h3>🔔 تنبيهات</h3>${al.length ? al.map(x => '<p style="margin:0 0 8px;line-height:1.8;font-size:13px">' + x + '</p>').join('') : '<p class="hint" style="margin:0">✅ لا توجد تنبيهات: لا نقص في الألوان ولا طلبات متأخرة.</p>'}</div>`;
 }
