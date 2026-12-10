@@ -789,7 +789,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '189';
+const APP_VERSION = '192';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -3668,6 +3668,24 @@ function outColourToast() {   // بعد حفظ الجرد: لون صار «نف�
   OUTC_SEEN = now; try { localStorage.setItem('rax3d_outc', JSON.stringify(now)); } catch (e) {}
   if (fresh.length) toast('🎨 نفد ' + fresh.join('، ') + ' وعليه طلبات مفتوحة: راجع الإحصائيات');
 }
+function itemQty(rs) {   // الأكثر مبيعًا بالعدد؛ الاسم بدون اللون، والإيراد = مجموع قيمة الأسطر
+  const m = new Map();
+  rs.forEach(r => (r.items || []).forEach(i => { const k = String(i.desc || '').split(' — ')[0].trim(); if (!k) return; const o = m.get(k) || { n: k, q: 0, v: 0, o: 0 }; o.q += Number(i.q) || 0; o.v += Number(i.line) || 0; o.o++; m.set(k, o); }));
+  return [...m.values()].sort((a, b) => b.q - a.q || b.v - a.v);
+}
+function colorQty(rs) {   // الأكثر مبيعًا بالعدد حسب اللون؛ السطر متعدد الألوان يُحسب لكل لون فيه
+  const m = new Map();
+  rs.forEach(r => (r.items || []).forEach(i => { const cs = String(i.color || '').split(/[،,+]|\s—\s/).map(x => x.trim()).filter(Boolean); if (!cs.length) return; cs.forEach(c => { const o = m.get(c) || { n: c, q: 0, o: 0 }; o.q += Number(i.q) || 0; o.o++; m.set(c, o); }); }));
+  return [...m.values()].sort((a, b) => b.q - a.q || b.o - a.o);
+}
+function topColorHtml(title, rs) {
+  const top = colorQty(rs).slice(0, 8), mx = top.length ? top[0].q || 1 : 1;
+  return `<div class="period"><h3>${title}</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">· ${x.o} فاتورة</span></span><b style="direction:ltr">× ${x.q}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.q / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات بألوان مسجّلة.</p>'}</div>`;
+}
+function topSoldHtml(title, rs) {
+  const top = itemQty(rs).slice(0, 7), mx = top.length ? top[0].q || 1 : 1;
+  return `<div class="period"><h3>${title}</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">· ${x.o} فاتورة · ${fmt(x.v)} ر.س</span></span><b style="direction:ltr">× ${x.q}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.q / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات.</p>'}</div>`;
+}
 function dashHtml() {
   const t = DATA.today, live = scLog().filter(isLive), sum = (rs, k) => rs.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const cur = live.filter(r => r.date >= dayOff(t, 6) && r.date <= t), prev = live.filter(r => r.date >= dayOff(t, 13) && r.date <= dayOff(t, 7));
@@ -3688,6 +3706,7 @@ function dashHtml() {
     <div style="font-size:13px;margin:4px 0 10px">${trend}</div>
     <div class="kv"><div>الفواتير<b>${cur.length}</b></div><div>المبيعات<b>${fmt(sum(cur, 'total'))}</b></div><div>متوسط الفاتورة<b>${cur.length ? fmt(sum(cur, 'total') / cur.length) : 0}</b></div></div></div>
   <div class="period"><h3>🏆 القطع الأكثر ربحًا (آخر 30 يومًا)</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">× ${x.q}</span></span><b style="direction:ltr">${fmt(x.p)}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.p / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات في آخر 30 يومًا.</p>'}</div>
+  ${topSoldHtml('🔥 الأكثر مبيعًا بالعدد (آخر 30 يومًا)', live.filter(r => r.date >= dayOff(t, 29) && r.date <= t))}${topSoldHtml('🔥 الأكثر مبيعًا بالعدد (الإجمالي)', live)}${topColorHtml('🎨 الأكثر مبيعًا حسب اللون (آخر 30 يومًا)', live.filter(r => r.date >= dayOff(t, 29) && r.date <= t))}${topColorHtml('🎨 الأكثر مبيعًا حسب اللون (الإجمالي)', live)}
   ${ordCard}${econ}
   <div class="period"><h3>🔔 تنبيهات</h3>${al.length ? al.map(x => '<p style="margin:0 0 8px;line-height:1.8;font-size:13px">' + x + '</p>').join('') : '<p class="hint" style="margin:0">✅ لا توجد تنبيهات: لا نقص في الألوان ولا طلبات متأخرة.</p>'}</div>`;
 }
@@ -4255,8 +4274,25 @@ async function inflateRaw(bytes) { const ds = new DecompressionStream('deflate-r
 let CATALOG = null;
 async function catalog() { if (CATALOG) return CATALOG; for (const u of ['https://rax3d.com/catalog.json'])   // (كان فيه نسخة قديمة احتياطية في /shop/ بأسماء وأوزان قديمة، حُذفت: الأفضل يفشل الاستيراد من تعبئة غلط)
    { try { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) continue; CATALOG = await r.json(); if (CATALOG && CATALOG.items) return CATALOG; } catch (e) {} } CATALOG = { items: {}, colors: [] }; return CATALOG; }
+function parseSpecialMsg(s) {   // رسائل المتجر الثانية: «طلب خاص» (النوع/الوصف) و«سعّر ملفي» (الملف): تتحول لسطر فاتورة واحد
+  const one = (k) => { const m = s.match(new RegExp('\\*?\\s*(?:' + k + ')\\s*:\\s*(.*)')); return m ? m[1].trim() : ''; };
+  const sp = /\*?\s*(?:النوع|Type)\s*:/.test(s) && /\*?\s*(?:الوصف|Description)\s*:/.test(s), fl = /\*?\s*(?:الملف|File)\s*:/.test(s);
+  if (!sp && !fl) return null;
+  const n = one('الاسم|Name'), ph = one('الجوال|Mobile'); let name, color = '', q = 1, size = '', note = '', g = 0;
+  if (sp) {
+    const dm = s.match(/(?:الوصف|Description)\s*:\s*([\s\S]*?)(?=\n\s*\*\s*\S[^\n:]*:|$)/);
+    name = 'طلب خاص' + (one('النوع|Type') ? ': ' + one('النوع|Type') : ''); note = dm ? dm[1].trim().replace(/\s*\n\s*/g, ' ') : '';
+    size = one('المقاس التقريبي|Approx\\. size').replace(/\s*(مم|mm)\s*$/, ''); if (/^(غير محدد|not decided)$/i.test(size)) size = '';
+    color = one('اللون|Colou?r'); if (/^(غير محدد|not decided)$/i.test(color)) color = '';
+    q = parseInt(one('الكمية|Quantity'), 10) || 1;
+  } else {
+    name = 'طباعة ملف العميل: ' + one('الملف|File'); size = one('المقاس|Size').replace(/\s*(مم|mm)\s*$/, ''); g = parseFloat(one('الوزن التقديري|Estimated weight')) || 0;
+    note = 'سعر الموقع التقديري ' + (parseFloat(one('السعر التقديري|Estimated price')) || '—') + ' ريال';
+  }
+  return { v: 3, i: [['', name, color, q, g, size, note]], c: n || ph ? [n, ph] : null, ref: '', num: 0 };
+}
 function parseMsg(text, cat) {   // رسالة الطلب الجديدة (بدون رابط): نقرأ الخانات سطر سطر
-  const s = String(text || ''); if (!/(القطعة|القطعه|Piece)\s*:/.test(s)) return null;
+  const s = String(text || ''); if (!/(القطعة|القطعه|Piece)\s*:/.test(s)) return parseSpecialMsg(s);
   const val = (blk, keys) => { for (const k of keys) { const m = blk.match(new RegExp('\\*?\\s*' + k + '\\s*:\\s*(.*)')); if (m) return m[1].trim(); } return ''; };
   const byName = {}; Object.entries(cat.items || {}).forEach(([id, it]) => { byName[(it.n || '').trim()] = id; if (it.en) byName[it.en.trim().toLowerCase()] = id; });
   const blocks = s.split(/\n(?=\s*\*?\s*(?:القطعة|القطعه|Piece)\s*:)/).slice(1);
@@ -4264,6 +4300,8 @@ function parseMsg(text, cat) {   // رسالة الطلب الجديدة (بدو
     const name = val(b, ['القطعة', 'القطعه', 'Piece']), id = byName[name] || byName[name.toLowerCase()] || '', it = (cat.items || {})[id] || {};
     let size = val(b, ['المقاس', 'Size']); if (/^(الأصلي|Original)/.test(size)) size = ''; size = size.replace(/\s*(مم|mm)\s*$/, '');
     let note = val(b, ['خيارات إضافية', 'خيارات اضافية', 'Extra options']); if (/^(لا يوجد|None)$/i.test(note)) note = '';
+    const ex = [['الإضافة', 'Add-on'], ['رقم التصميم', 'Design no.']].map(k => { const v = val(s, k); return v ? k[0] + ' ' + v : ''; }).filter(Boolean).join(' · ');   // رسالة التوزيعات
+    if (ex) note = [note, ex].filter(Boolean).join(' · ');
     const color = val(b, ['اللون', 'Colour', 'Color']), q = parseInt(val(b, ['الكمية', 'Quantity']), 10) || 1;
     return [id || name, it.n || name, color, q, it.g || 0, size, note];
   }).filter(x => x[1]);
@@ -4357,7 +4395,7 @@ function mailOrderFiles(num) {   // بعد حفظ فاتورة جاية من ا�
     'ملفات الطباعة (تحتاج رمز الدخول)': links.join('\n') });
 }
 $('ordBtn').onclick = () => { $('ordErr').textContent = ''; $('ordIn').value = ''; $('ordSheet').classList.add('on');
-  try { navigator.clipboard.readText().then(t => { if (/(القطعة|Piece)\s*:/.test(t) || /RX2[zj]/.test(t) || parseOrder(t)) $('ordIn').value = t; }).catch(() => {}); } catch (e) {} };
+  try { navigator.clipboard.readText().then(t => { if (/(القطعة|Piece|النوع|الملف)\s*:/.test(t) || /RX2[zj]/.test(t) || parseOrder(t)) $('ordIn').value = t; }).catch(() => {}); } catch (e) {} };
 $('ordClose').onclick = () => $('ordSheet').classList.remove('on');
 $('ordGo').onclick = async () => { const v = $('ordIn').value, o = parseMsg(v, await catalog()) || (await parseCode(v)) || parseOrder(v); if (!o) { $('ordErr').textContent = 'ما لقينا كود طلب صحيح — تأكد إنك نسخت الكود كامل'; return; }
   $('ordSheet').classList.remove('on'); fillFromOrder(o);
