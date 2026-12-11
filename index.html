@@ -503,7 +503,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 
   <section id="top">
     <h2 style="margin:6px 0 2px;font-size:20px">🔥 الأكثر مبيعًا</h2>
-    <div class="hint" style="margin-bottom:8px;font-size:12px">أكثر القطع والألوان مبيعًا بالعدد (الفواتير الملغاة مستثناة).</div>
+    <div class="hint" style="margin-bottom:8px;font-size:12px">أكثر القطع والألوان مبيعًا بالعدد، وأكثر العملاء شراءً بالمبلغ (الفواتير الملغاة مستثناة).</div>
     <div class="ofl" id="topSc" style="margin:0 0 10px"></div><div id="topBody"></div>
   </section>
 
@@ -796,7 +796,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '194';
+const APP_VERSION = '195';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -3715,10 +3715,21 @@ function topSoldHtml(title, rs) {
   const top = itemQty(rs).slice(0, 7), mx = top.length ? top[0].q || 1 : 1;
   return `<div class="period"><h3>${title}</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">· ${x.o} فاتورة · ${fmt(x.v)} ر.س</span></span><b style="direction:ltr">× ${x.q}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.q / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات.</p>'}</div>`;
 }
+function custTop(rs) {   // أكثر عميل يشتري: التجميع بالجوال الصالح، وإلا بالاسم؛ الترتيب بإجمالي المشتريات
+  const m = new Map();
+  rs.forEach(r => { const ph = normPhone(r.phone), nm = String(r.client || '').trim(), k = ph.length >= 9 ? 'p' + ph : (nm ? 'n' + nm : ''); if (!k) return;
+    const o = m.get(k) || { n: nm || 'بدون اسم', ph: ph.length >= 9 ? ph : '', o: 0, q: 0, v: 0, d: '' }; if (nm && o.n === 'بدون اسم') o.n = nm;
+    o.o++; o.v += Number(r.total) || 0; o.q += (r.items || []).reduce((a, i) => a + (Number(i.q) || 0), 0); if (String(r.date || '') > o.d) o.d = String(r.date || ''); m.set(k, o); });
+  return [...m.values()].sort((a, b) => b.v - a.v || b.o - a.o);
+}
+function topCustHtml(title, rs) {
+  const top = custTop(rs).slice(0, 10), mx = top.length ? top[0].v || 1 : 1;
+  return `<div class="period"><h3>${title}</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)}${x.ph ? ' <span dir="ltr" style="color:var(--mute)">' + esc(x.ph) + '</span>' : ''}<br><span style="color:var(--mute)">${x.o} طلب · ${x.q} قطعة · آخر طلب ${esc(x.d)}</span></span><b style="direction:ltr">${fmt(x.v)}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.v / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات.</p>'}</div>`;
+}
 function renderTop() {
   try { $('topSc').innerHTML = scBar(); } catch (e) {}
   const t = DATA.today, live = scLog().filter(isLive), m = live.filter(r => r.date >= dayOff(t, 29) && r.date <= t);
-  $('topBody').innerHTML = topSoldHtml('🔥 القطع الأكثر مبيعًا (آخر 30 يومًا)', m) + topSoldHtml('🔥 القطع الأكثر مبيعًا (الإجمالي)', live) + topColorHtml('🎨 الألوان الأكثر مبيعًا (آخر 30 يومًا)', m) + topColorHtml('🎨 الألوان الأكثر مبيعًا (الإجمالي)', live);
+  $('topBody').innerHTML = topSoldHtml('🔥 القطع الأكثر مبيعًا (آخر 30 يومًا)', m) + topSoldHtml('🔥 القطع الأكثر مبيعًا (الإجمالي)', live) + topColorHtml('🎨 الألوان الأكثر مبيعًا (آخر 30 يومًا)', m) + topColorHtml('🎨 الألوان الأكثر مبيعًا (الإجمالي)', live) + topCustHtml('👤 أكثر العملاء شراءً (آخر 30 يومًا)', m) + topCustHtml('👤 أكثر العملاء شراءً (الإجمالي)', live);
 }
 document.querySelector('nav button[data-tab="top"]').addEventListener('click', () => { try { renderTop(); } catch (e) {} });
 function dashHtml() {
