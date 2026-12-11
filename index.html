@@ -327,6 +327,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <button data-tab="rem" id="remTab" data-lbl="ريمدي"><span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span></button>
     <button data-tab="log">السجل</button>
     <button data-tab="stats" class="adm">الإحصائيات</button>
+    <button data-tab="top" class="adm">الأكثر مبيعًا</button>
     <button data-tab="stock" id="stockTab" data-lbl="المخزون والمشتريات">المخزون والمشتريات<i id="stockDot" hidden></i></button>
     <button data-tab="buys" data-lbl="المخزون والمشتريات" style="display:none" tabindex="-1" aria-hidden="true">المشتريات</button>
     <button data-tab="dist" class="adm">التوزيعات</button>
@@ -498,6 +499,12 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <h3 style="margin:18px 0 6px;font-size:16px">طلباتي الخاصة</h3>
     <div id="cuList"></div>
     <button class="ghost" id="cuRefresh" style="margin-top:8px">🔄 تحديث الحالة</button>
+  </section>
+
+  <section id="top">
+    <h2 style="margin:6px 0 2px;font-size:20px">🔥 الأكثر مبيعًا</h2>
+    <div class="hint" style="margin-bottom:8px;font-size:12px">أكثر القطع والألوان مبيعًا بالعدد (الفواتير الملغاة مستثناة).</div>
+    <div class="ofl" id="topSc" style="margin:0 0 10px"></div><div id="topBody"></div>
   </section>
 
   <section id="stats">
@@ -789,7 +796,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '193';
+const APP_VERSION = '194';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -3708,6 +3715,12 @@ function topSoldHtml(title, rs) {
   const top = itemQty(rs).slice(0, 7), mx = top.length ? top[0].q || 1 : 1;
   return `<div class="period"><h3>${title}</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">· ${x.o} فاتورة · ${fmt(x.v)} ر.س</span></span><b style="direction:ltr">× ${x.q}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.q / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات.</p>'}</div>`;
 }
+function renderTop() {
+  try { $('topSc').innerHTML = scBar(); } catch (e) {}
+  const t = DATA.today, live = scLog().filter(isLive), m = live.filter(r => r.date >= dayOff(t, 29) && r.date <= t);
+  $('topBody').innerHTML = topSoldHtml('🔥 القطع الأكثر مبيعًا (آخر 30 يومًا)', m) + topSoldHtml('🔥 القطع الأكثر مبيعًا (الإجمالي)', live) + topColorHtml('🎨 الألوان الأكثر مبيعًا (آخر 30 يومًا)', m) + topColorHtml('🎨 الألوان الأكثر مبيعًا (الإجمالي)', live);
+}
+document.querySelector('nav button[data-tab="top"]').addEventListener('click', () => { try { renderTop(); } catch (e) {} });
 function dashHtml() {
   const t = DATA.today, live = scLog().filter(isLive), sum = (rs, k) => rs.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const cur = live.filter(r => r.date >= dayOff(t, 6) && r.date <= t), prev = live.filter(r => r.date >= dayOff(t, 13) && r.date <= dayOff(t, 7));
@@ -3728,7 +3741,6 @@ function dashHtml() {
     <div style="font-size:13px;margin:4px 0 10px">${trend}</div>
     <div class="kv"><div>الفواتير<b>${cur.length}</b></div><div>المبيعات<b>${fmt(sum(cur, 'total'))}</b></div><div>متوسط الفاتورة<b>${cur.length ? fmt(sum(cur, 'total') / cur.length) : 0}</b></div></div></div>
   <div class="period"><h3>🏆 القطع الأكثر ربحًا (آخر 30 يومًا)</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">× ${x.q}</span></span><b style="direction:ltr">${fmt(x.p)}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.p / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات في آخر 30 يومًا.</p>'}</div>
-  ${topSoldHtml('🔥 الأكثر مبيعًا بالعدد (آخر 30 يومًا)', live.filter(r => r.date >= dayOff(t, 29) && r.date <= t))}${topSoldHtml('🔥 الأكثر مبيعًا بالعدد (الإجمالي)', live)}${topColorHtml('🎨 الأكثر مبيعًا حسب اللون (آخر 30 يومًا)', live.filter(r => r.date >= dayOff(t, 29) && r.date <= t))}${topColorHtml('🎨 الأكثر مبيعًا حسب اللون (الإجمالي)', live)}
   ${ordCard}${econ}
   <div class="period"><h3>🔔 تنبيهات</h3>${al.length ? al.map(x => '<p style="margin:0 0 8px;line-height:1.8;font-size:13px">' + x + '</p>').join('') : '<p class="hint" style="margin:0">✅ لا توجد تنبيهات: لا نقص في الألوان ولا طلبات متأخرة.</p>'}</div>`;
 }
@@ -3738,6 +3750,7 @@ function remStatCard() {   // بطاقة «ربح ريمدي»: المبيعات
   return blk('🤝 ربح ريمدي — هذا الشهر', rs.filter(r => String(r.date).startsWith(m))) + blk('🤝 ربح ريمدي — الإجمالي', rs);
 }
 document.addEventListener('click', e => { const b = e.target.closest('#statSc [data-sc]'); if (!b) return; SC = b.dataset.sc; renderStats(); });
+document.addEventListener('click', e => { const b = e.target.closest('#topSc [data-sc]'); if (!b) return; SC = b.dataset.sc; renderTop(); });
 function renderStats() {
   try { initRepDates(); } catch (e) {}
   const t = DATA.today, [y, m] = t.split('-');
