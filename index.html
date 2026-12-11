@@ -796,7 +796,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '195';
+const APP_VERSION = '196';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -3726,12 +3726,37 @@ function topCustHtml(title, rs) {
   const top = custTop(rs).slice(0, 10), mx = top.length ? top[0].v || 1 : 1;
   return `<div class="period"><h3>${title}</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)}${x.ph ? ' <span dir="ltr" style="color:var(--mute)">' + esc(x.ph) + '</span>' : ''}<br><span style="color:var(--mute)">${x.o} طلب · ${x.q} قطعة · آخر طلب ${esc(x.d)}</span></span><b style="direction:ltr">${fmt(x.v)}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.v / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') : '<p class="hint" style="margin:0">لا توجد مبيعات.</p>'}</div>`;
 }
+// أقسام المتجر لكل قطعة (id ← قسم): تُقرأ من ITEMS في app.js المتجر وتُحفظ 6 ساعات؛ بدونها تظهر «غير مصنّف»
+const SITEC_KEY = 'rax3d_sitec'; let SITEC = null; try { SITEC = JSON.parse(localStorage.getItem(SITEC_KEY) || 'null'); } catch (e) {}
+async function loadSiteCats() {
+  try {
+    if (SITEC && SITEC.c && Date.now() - (SITEC.t || 0) < 6 * 3600e3) return;
+    const t = await (await fetch('https://rax3d.com/app.js', { cache: 'no-store' })).text(), c = {}, re = /\{id:"([a-z0-9_]+)",cat:"([^"]+)"/g; let m;
+    while ((m = re.exec(t))) c[m[1]] = m[2];
+    if (Object.keys(c).length > 10) { SITEC = { t: Date.now(), c }; localStorage.setItem(SITEC_KEY, JSON.stringify(SITEC)); }
+  } catch (e) {}
+}
+function catOfItem(it) {   // القطعة ← قسمها في المتجر: بمعرّفها (pid) أو باسمها كما في siteLine
+  if (!SITEC || !SITEC.c || !SITEP) return '';
+  let id = it.pid && SITEC.c[it.pid] ? it.pid : '';
+  if (!id) { const nm0 = String(it.desc || '').split(' — ')[0].replace(/^طلب خاص:\s*/, '').trim().replace(/\s+/g, ' ').toLowerCase(), nm = NAME_ALIAS[nm0] || nm0; id = (SITEP.n || {})[nm] || ''; }
+  return id && SITEC.c[id] || '';
+}
+function catQty(rs) {
+  const m = new Map(); let un = 0;
+  rs.forEach(r => (r.items || []).forEach(i => { const q = Number(i.q) || 0, v = Number(i.line) || 0, c = catOfItem(i); if (!c) { un += q; return; } const o = m.get(c) || { n: c, q: 0, v: 0, o: 0 }; o.q += q; o.v += v; o.o++; m.set(c, o); }));
+  const l = [...m.values()].sort((a, b) => b.q - a.q || b.v - a.v); l.un = un; return l;
+}
+function topCatHtml(title, rs) {
+  const top = catQty(rs), mx = top.length ? top[0].q || 1 : 1;
+  return `<div class="period"><h3>${title}</h3>${top.length ? top.map((x, i) => `<div style="margin:0 0 9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i + 1}. ${esc(x.n)} <span style="color:var(--mute)">· ${x.o} بند · ${fmt(x.v)} ر.س</span></span><b style="direction:ltr">× ${x.q}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:3px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(x.q / mx * 100))}%;border-radius:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold))"></i></div></div>`).join('') + (top.un ? `<p class="hint" style="margin:6px 0 0">${top.un} قطعة غير مصنّفة (طلب خاص أو اسم لا يطابق قطعة بالمتجر).</p>` : '') : '<p class="hint" style="margin:0">' + (SITEC ? 'لا توجد مبيعات مصنّفة.' : 'جاري تحميل أقسام المتجر… أعد فتح التبويب بعد لحظات.') + '</p>'}</div>`;
+}
 function renderTop() {
   try { $('topSc').innerHTML = scBar(); } catch (e) {}
   const t = DATA.today, live = scLog().filter(isLive), m = live.filter(r => r.date >= dayOff(t, 29) && r.date <= t);
-  $('topBody').innerHTML = topSoldHtml('🔥 القطع الأكثر مبيعًا (آخر 30 يومًا)', m) + topSoldHtml('🔥 القطع الأكثر مبيعًا (الإجمالي)', live) + topColorHtml('🎨 الألوان الأكثر مبيعًا (آخر 30 يومًا)', m) + topColorHtml('🎨 الألوان الأكثر مبيعًا (الإجمالي)', live) + topCustHtml('👤 أكثر العملاء شراءً (آخر 30 يومًا)', m) + topCustHtml('👤 أكثر العملاء شراءً (الإجمالي)', live);
+  $('topBody').innerHTML = topSoldHtml('🔥 القطع الأكثر مبيعًا (آخر 30 يومًا)', m) + topSoldHtml('🔥 القطع الأكثر مبيعًا (الإجمالي)', live) + topColorHtml('🎨 الألوان الأكثر مبيعًا (آخر 30 يومًا)', m) + topColorHtml('🎨 الألوان الأكثر مبيعًا (الإجمالي)', live) + topCustHtml('👤 أكثر العملاء شراءً (آخر 30 يومًا)', m) + topCatHtml('🗂️ الأقسام الأكثر مبيعًا (آخر 30 يومًا)', m) + topCatHtml('🗂️ الأقسام الأكثر مبيعًا (الإجمالي)', live) + topCustHtml('👤 أكثر العملاء شراءً (الإجمالي)', live);
 }
-document.querySelector('nav button[data-tab="top"]').addEventListener('click', () => { try { renderTop(); } catch (e) {} });
+document.querySelector('nav button[data-tab="top"]').addEventListener('click', () => { try { renderTop(); } catch (e) {} loadSiteCats().then(() => { if ($('top').classList.contains('on')) try { renderTop(); } catch (e) {} }); });
 function dashHtml() {
   const t = DATA.today, live = scLog().filter(isLive), sum = (rs, k) => rs.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const cur = live.filter(r => r.date >= dayOff(t, 6) && r.date <= t), prev = live.filter(r => r.date >= dayOff(t, 13) && r.date <= dayOff(t, 7));
