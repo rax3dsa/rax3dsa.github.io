@@ -796,7 +796,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '200';
+const APP_VERSION = '201';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1662,7 +1662,7 @@ const API = {
       let dp = Math.min(100, Math.max(0, +it.dp || 0));   // v47: الخصم % لكل قطعة (نفس منطق إنشاء الفاتورة)
       if (w > 0 && !auto && !(dp > 0) && sugg > 0 && unit > 0 && unit < sugg) { dp = Math.round((sugg - unit) / sugg * 1e6) / 1e4; unit = sugg; }   // v124: سعر أقل من المقترح ← خصم تلقائي (الإجمالي = سعرك بالضبط)
       return Object.assign({ desc: String(it.desc || '').trim() || o.desc || 'قطعة', color: String(it.color || '').slice(0, 60), q: q, unit: R2(unit), line: R2(unit * q), cost: R2(cost),
-        w: w, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, type: type, auto: auto, dp: dp, _d: R2(unit * q * dp / 100), _s: sugg }, w > 0 && +it.acc > 0 ? { acc: R2(+it.acc) } : {}, it.an ? { an: String(it.an).slice(0, 90) } : {});
+        w: w, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, type: type, auto: auto, dp: dp, _d: R2(unit * q * dp / 100), _s: sugg }, w > 0 && +it.acc > 0 ? { acc: R2(+it.acc) } : {}, it.an ? { an: String(it.an).slice(0, 90) } : {}, o.rm ? { rm: 1 } : {});   // 201: القطعة تبقى من صفحة ريمدي بعد التعديل
     }).filter(it => it.q > 0);
     if (!its.length) throw new Error('لازم تبقى قطعة واحدة على الأقل');
     if (!its.some(i => !i.gift)) throw new Error('لازم تبقى قطعة مدفوعة واحدة على الأقل مع الهدية');
@@ -1673,6 +1673,10 @@ const API = {
     Object.assign(r, { client: String(d.client || '').trim(), phone: String(d.phone || '').trim(), items: its, sub: sub, disc: disc, total: total, sugg: sugg,
       qty: its.reduce((a, i) => a + (i.gift ? 0 : i.q), 0), desc: its.map(i => withColor(i) + (i.gift ? ' (هدية)' : ' (' + i.q + ')')).join(' ، '),
       profit: R2(total - its.reduce((a, i) => a + i.cost * i.q, 0)), edited: todayStr() });
+    if (r.rmdTotal != null && !r.spc) {   // 201: مبلغ ريمدي يُعاد حسابه من قطع صفحة ريمدي بعد التعديل (مثل المتجر)
+      r.rmdTotal = R2(its.reduce((a, i) => a + (i.rm ? i.line : 0), 0));
+      if (!(r.rmdTotal > 0)) { delete r.rmdTotal; if (r.src === 'REMEDY') delete r.src; }
+    }
     saveDb(db); publishPointsSoon(); return true;
   },
   async editPrice(d) {   // v118: مدخل البيانات يعدّل السعر المخصص فقط في فواتيره، ويوصل التعديل للدعم الفني
@@ -1931,11 +1935,11 @@ function ordCard(r, bal) {
   return `<div class="row"${loss ? ' style="border-color:var(--bad)"' : ''}>
     <div class="row-h"><b>${esc(r.client || 'بدون اسم')}</b><span class="amt"${!live ? ' style="text-decoration:line-through;opacity:.55"' : ''}>${fmt(Number(r.total) || 0)} ريال</span></div>
     <div class="otags">${tags}</div>
-    <p>${esc(r.desc || '')}</p>
+    <p>${remDescHtml(r)}</p>
     <div class="meta"><span><b dir="ltr" style="color:var(--gold-t)">ORD-${N}</b> &nbsp; ${esc(r.date || '')}${r.phone ? ' &nbsp; <a href="tel:' + esc(r.phone) + '" dir="ltr">' + esc(r.phone) + '</a>' : ''}${r.code ? ' &nbsp; <span dir="ltr">' + esc(r.code) + '</span>' : ''}</span></div>
     ${pay ? `<div class="hint" style="margin:6px 0 0">${pay}</div>` : ''}
     ${live ? `<div class="ostp${st === 4 ? ' done' : ''}"><span class="bar5">${[0, 1, 2, 3, 4].map(i => `<i${i <= st ? ' class="on"' : ''}></i>`).join('')}</span><span>${esc(STAGES[st])}</span></div>` : ''}
-    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${wa && !pend && rvItems(r).length ? `<button type="button" class="pdf" data-orv="${N}">⭐ اطلب تقييم المنتج</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button></div>
+    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${wa && !pend && rvItems(r).length ? `<button type="button" class="pdf" data-orv="${N}">⭐ اطلب تقييم المنتج</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button>${isRem(r) && !pend ? `<button class="pdf adm" data-dli="${K}">🧾 الفاتورة الداخلية</button>` : ''}</div>
     ${live ? `<div class="mk"><label class="ostg">📦 مرحلة الطلب (للعميل في المتجر) <select data-stg data-key="${K}" data-num="${N}">${STAGES.map((n, i) => `<option value="${i}"${st === i ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div><div class="adm mk">${prn}${marks}${gift}</div>` : ''}
   </div>`;
 }
@@ -1948,8 +1952,30 @@ const REM_LOGO = '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي">
 let SC = 'all';   // all | rax (طلبات راكس فقط) | rem (طلبات ريمدي فقط)
 const isRem = r => r.src === 'REMEDY';
 const remComm = r => isRem(r) ? r2(r2(remBase(r)) * REMEDY_RATE) : 0;
-function scLog() {   // سجل بحسب النطاق؛ ربح طلبات ريمدي بعد خصم عمولتها
-  return DATA.log.filter(r => SC === 'all' || (SC === 'rem') === isRem(r)).map(r => isRem(r) ? Object.assign({}, r, { profit: (Number(r.profit) || 0) - remComm(r), comm: remComm(r) }) : r);
+// ===== الطلب المختلط (المالك 12-12، النسخة 201): قطع صفحة ريمدي في قسم ريمدي، وباقي قطع الطلب نفسه في قسم راكس =====
+// العرض فقط: الفاتورة تبقى واحدة كاملة للعميل (PDF) وفي «الكل»؛ القسمان يعرضان جزء كل واحد منهما.
+const remMixed = r => isRem(r) && !r.spc && (r.items || []).some(i => i.rm) && (r.items || []).some(i => !i.rm);
+const remItemsProfit = r => { const e = itemEcon(r); return (r.items || []).reduce((a, i, k) => a + (i.rm ? e[k].p : 0), 0); };
+const remProfit = r => remMixed(r) ? remItemsProfit(r) : Number(r.profit) || 0;   // ربحنا من قطع ريمدي قبل العمولة
+function remPart(r, rem) {   // جزء ريمدي (rem=true) أو جزء راكس من فاتورة مختلطة
+  const its = (r.items || []).filter(i => !!i.rm === rem), rt = r2(remBase(r)), rp = remItemsProfit(r), c = remComm(r);
+  const o = Object.assign({}, r, { items: its, qty: its.reduce((a, i) => a + (i.gift ? 0 : Number(i.q) || 0), 0),
+    desc: its.map(i => withColor(i) + (i.gift ? ' (هدية)' : ' (' + i.q + ')')).join(' ، '), _part: rem ? 'rem' : 'rax' });
+  if (rem) Object.assign(o, { total: rt, profit: r2(rp - c), comm: c });
+  else { Object.assign(o, { total: r2((Number(r.total) || 0) - rt), profit: r2((Number(r.profit) || 0) - rp), comm: 0 }); delete o.src; delete o.rmdTotal; }
+  return o;
+}
+function remDescHtml(r) {   // وصف الفاتورة: شعار ريمدي أمام قطع صفحة ريمدي (داخلي، لا يظهر في PDF العميل)
+  const its = r.items || [];
+  if (!isRem(r) || r.spc || !its.some(i => i.rm)) return esc(r.desc || '');
+  return its.map(i => esc(withColor(i) + (i.gift ? ' (هدية)' : ' (' + i.q + ')')) + (i.rm ? ' ' + REM_LOGO : '')).join(' ، ');
+}
+function scLog() {   // سجل بحسب النطاق؛ ربح طلبات ريمدي بعد خصم عمولتها؛ الطلب المختلط يُقسم بين القسمين
+  return DATA.log.flatMap(r => {
+    if (SC !== 'all' && remMixed(r)) return [remPart(r, SC === 'rem')];
+    if (SC !== 'all' && (SC === 'rem') !== isRem(r)) return [];
+    return [isRem(r) ? Object.assign({}, r, { profit: (Number(r.profit) || 0) - remComm(r), comm: remComm(r) }) : r];
+  });
 }
 function scBar(id) {
   const b = [['all', '🔀 الكل'], ['rax', 'RAX3D فقط'], ['rem', REM_LOGO + ' فقط']];
@@ -1962,7 +1988,7 @@ const remBase = r => {   // مبلغ ريمدي بعد الخصم فعلًا (ا
   return r.rmdTotal != null && d > 0 && t + d > 0 ? Math.min(rt, rt * t / (t + d)) : rt;
 };
 function remLines(rows) {   // كل طلب سليم: العمولة تُقرَّب لكل طلب فيجمع الكشف مع بعضه
-  return rows.filter(isLive).map(r => { const paid = r2(remBase(r)), com = r2(paid * REMEDY_RATE); return { r, paid, com, ours: r2(paid - com) }; });
+  return rows.filter(isLive).map(r => { const paid = r2(remBase(r)), com = r2(paid * REMEDY_RATE); return { r, paid, com, ours: r2(paid - com), desc: remMixed(r) ? remPart(r, true).desc : (r.desc || '') }; });   // 201: الطلب المختلط: قطع ريمدي فقط في الكشف
 }
 const remSum = ls => ls.reduce((a, x) => ({ n: a.n + 1, paid: r2(a.paid + x.paid), com: r2(a.com + x.com), ours: r2(a.ours + x.ours) }), { n: 0, paid: 0, com: 0, ours: 0 });
 const remSplit = ls => ({ c: remSum(ls.filter(x => x.r.cod)), g: remSum(ls.filter(x => !x.r.cod)) });   // كاش (دفع عند الاستلام) مقابل بوابة
@@ -1980,7 +2006,7 @@ function remedyText(d, m) {
 }
 function remedyCsv(d) {
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', out = [['الشهر', 'رقم الطلب', 'التاريخ', 'الوصف', 'المبلغ المدفوع', 'عمولة ريمدي 25%', 'لـ RAX3D'].map(q).join(',')];
-  d.months.slice().reverse().forEach(m => d.by[m].slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).forEach(x => out.push([m, 'ORD-' + x.r.num, x.r.date || '', x.r.desc || '', x.paid, x.com, x.ours].map(q).join(','))));
+  d.months.slice().reverse().forEach(m => d.by[m].slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).forEach(x => out.push([m, 'ORD-' + x.r.num, x.r.date || '', x.desc || '', x.paid, x.com, x.ours].map(q).join(','))));
   const t = remSum(d.ls); out.push(['المجموع', '', '', '', t.paid, t.com, t.ours].map(q).join(','));
   return '﻿' + out.join('\r\n');
 }
@@ -2021,7 +2047,7 @@ function remedyPdf(d, m) {
         txt(pg * PER + k + 1, xs[0][0] + xs[0][1] / 2, y + rh / 2, { a: 'center', c: '#888', ltr: true, s: 20 });
         txt('ORD-' + l.r.num, xs[1][0] + xs[1][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
         txt(l.r.date || '', xs[2][0] + xs[2][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
-        txt((l.r.spc ? '(خاص) ' : '') + (l.r.desc || ''), xs[3][0] + xs[3][1] - 10, y + rh / 2, { max: xs[3][1] - 20, s: 20, c: '#555' });
+        txt((l.r.spc ? '(خاص) ' : '') + (l.desc || ''), xs[3][0] + xs[3][1] - 10, y + rh / 2, { max: xs[3][1] - 20, s: 20, c: '#555' });
         txt(fmt(l.paid), xs[4][0] + xs[4][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
         txt(fmt(l.com), xs[5][0] + xs[5][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22, w: 700 });
         txt(fmt(l.ours), xs[6][0] + xs[6][1] / 2, y + rh / 2, { a: 'center', ltr: true, s: 22 });
@@ -2059,7 +2085,7 @@ function remedyRender() {
   const owe = remSum(d.months.filter(m => !paidM[m]).reduce((a, m) => a.concat(d.by[m]), [])), done = r2(all.com - owe.com);
   const sel = d.by[REM_M], t = remSum(sel);
   const mrows = d.months.map(m => { const x = remSum(d.by[m]); return `<tr><td>${m === '0000-00' ? 'بدون تاريخ' : esc(monthName(m))}</td><td>${x.n}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td><td><label><input type="checkbox" data-rpd="${m}"${paidM[m] ? ' checked' : ''}> سُدّد</label></td></tr>`; }).join('');
-  const orows = sel.slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).map(x => `<tr><td dir="ltr">ORD-${esc(String(x.r.num))}</td><td>${esc(x.r.date || '')}</td><td style="text-align:right">${x.r.cod ? '💵 ' : '💳 '}${(x.r.spc ? '⭐ خاص · ' : '') + esc(String(x.r.desc || '').slice(0, 60))}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td></tr>`).join('');
+  const orows = sel.slice().sort((a, b) => (Number(a.r.num) || 0) - (Number(b.r.num) || 0)).map(x => `<tr><td dir="ltr">ORD-${esc(String(x.r.num))}</td><td>${esc(x.r.date || '')}</td><td style="text-align:right">${x.r.cod ? '💵 ' : '💳 '}${(x.r.spc ? '⭐ خاص · ' : '') + esc(String(x.desc || '').slice(0, 60))}</td><td>${fmt(x.paid)}</td><td>${fmt(x.com)}</td><td>${fmt(x.ours)}</td></tr>`).join('');
   const th = 'style="text-align:center;padding:4px 6px;border-bottom:1px solid var(--line);color:var(--mute);font-weight:600"';
   const tbl = 'style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:center;margin:6px 0"';
   box.innerHTML = `<div class="acctsum">🤝 <b>كشف ريمدي</b> (عمولته 25% من سعر البيع بعد الخصم، شاملة الضريبة)
@@ -2325,7 +2351,7 @@ const waPts = (phone, num, total) => {   // سطر نقاط الولاء في ر
   let bal = null; try { const db = loadDb(); if (db.role === 'admin' && (db.log || []).some(x => String(x.num) === String(num) && isLive(x))) bal = ptsBalanceFor(ph, db); } catch (e) {}
   return '⭐ نقاط الولاء: +' + earned + ' نقطة من هذا الطلب' + (bal != null ? ' (رصيدك الحين ' + bal + ' نقطة)' : '') + '\n';
 };
-const waInvoiceMsg = (client, num, desc, total, phone) => 'أهلاً ' + (client || '') + '، تم اعتماد طلبك ORD-' + num + ' من RAX3D.\n' + (desc ? 'الطلب: ' + desc + '\n' : '') + 'الإجمالي: ' + fmt(Number(total) || 0) + ' ريال.\n' + waPts(phone, num, total) + 'تابع مرحلة طلبك من هنا:\n' + TRACK_URL(num) + '\n(اكتب رقم جوالك فقط ليفتح طلبك)';   // نص واتساب للعميل (11-26)
+const waInvoiceMsg = (client, num, desc, total, phone, ship) => 'أهلاً ' + (client || '') + '، تم اعتماد طلبك ORD-' + num + ' من RAX3D.\n' + (desc ? 'الطلب: ' + desc + '\n' : '') + 'الإجمالي: ' + fmt(R2((Number(total) || 0) + Math.max(0, Number(ship) || 0))) + ' ريال' + (Number(ship) > 0 ? ' (شامل التوصيل ' + fmt(Number(ship)) + ')' : '') + '.\n' + waPts(phone, num, total) + 'تابع مرحلة طلبك من هنا:\n' + TRACK_URL(num) + '\n(اكتب رقم جوالك فقط ليفتح طلبك)';   // نص واتساب للعميل (11-26)
 const ordWaPhone = p => { const d = normPhone(p); return /^05\d{8}$/.test(d) ? '966' + d.slice(1) : ''; };
 document.getElementById('ordList').addEventListener('click', e => {
   if (e.target.closest('[data-omore]')) { ORD_LIM += 40; ordRender(); return; }
@@ -2341,6 +2367,7 @@ document.getElementById('ordList').addEventListener('click', e => {
     drawLabel(r).then(cv => cv.toBlob(bl => { if (!bl) { toast('تعذّر إنشاء الملصق'); return; } shareBlob(bl, 'ملصق-ORD-' + r.num + '.png').catch(er => toast('تعذّر الحفظ: ' + ((er && er.message) || er))); }, 'image/png'));
     return;
   }
+  const di = e.target.closest('[data-dli]'); if (di) { savePdf(di.dataset.dli, '', true); return; }
   const d = e.target.closest('[data-dl]'); if (d) { if (d.dataset.pend) { toast('الفاتورة لم تُستلم بعد: اضغط تحديث ثم أعد المحاولة'); return; } savePdf(d.dataset.num); return; }
   const rv = e.target.closest('[data-orv]'); if (rv) {
     const r = ordAll().find(x => String(x.num) === String(rv.dataset.orv)); if (!r) return;
@@ -2350,7 +2377,7 @@ document.getElementById('ordList').addEventListener('click', e => {
   const b = e.target.closest('[data-owa]'); if (!b) return;
   const num = b.dataset.owa, r = ordAll().find(x => String(x.num) === String(num)); if (!r) return;
   const url = TRACK_URL(num), ph = ordWaPhone(r.phone); if (!ph) { toast('رقم جوال العميل غير صالح لواتساب'); return; }
-  const txt = waInvoiceMsg(r.client, num, r.desc, r.total, r.phone);
+  const txt = waInvoiceMsg(r.client, num, r.desc, r.total, r.phone, r.ship);
   window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(txt), '_blank'); toast('فتحنا محادثة العميل والرسالة جاهزة: اضغط إرسال. لإرفاق الفاتورة استخدم زر PDF');
 });
 document.getElementById('ordList').addEventListener('change', e => {
@@ -2551,12 +2578,13 @@ function drawInvoice(r, logo) {
   }
   // المجاميع (يسار) + ملاحظات (يمين)
   y += 40; const tw = 420, tl = 210;
-  const rows = [['المجموع', money(r.sub || (r.total + r.disc)), '#F1ECE0'], ['الخصومات', money(r.disc), '#F1ECE0'], ['المجموع النهائي', money(r.total), '#111']];
-  box(M + tw + 20, y, R - M - tw - 20, rh * 3); txt('ملاحظات:', R - 14, y + 26, { c: '#999', s: 21 });
+  const shp = Math.max(0, Number(r.ship) || 0);   // 201: رسوم التوصيل التي دفعها العميل في المتجر (لا تدخل في المبيعات والأرباح)
+  const rows = [['المجموع', money(r.sub || (r.total + r.disc)), '#F1ECE0'], ['الخصومات', money(r.disc), '#F1ECE0']].concat(shp > 0 ? [['التوصيل', money(shp), '#F1ECE0']] : [], [['المجموع النهائي', money(R2((Number(r.total) || 0) + shp)), '#111']]);
+  box(M + tw + 20, y, R - M - tw - 20, rh * rows.length); txt('ملاحظات:', R - 14, y + 26, { c: '#999', s: 21 });
   const lp = r.phone ? loyalty(r.phone, r) : null;
   if (lp) { txt('⭐ نقاط الولاء من هذي الفاتورة: \u2066+' + lp.earned + '\u2069', R - 14, y + 72, { w: 700, s: 24, c: GOLD }); txt('رصيدك الحالي: ' + lp.balance + ' نقطة', R - 14, y + 112, { s: 23 }); }
   rows.forEach(([l, v, f], k) => {
-    const last = k === 2;
+    const last = k === rows.length - 1;
     box(M + tw - tl, y, tl, rh, f); txt(l, M + tw - tl / 2, y + rh / 2, { a: 'center', w: 700, c: last ? GOLDL : INK });
     box(M, y, tw - tl, rh, last ? '#111' : null); txt(v, M + (tw - tl) / 2, y + rh / 2, { a: 'center', w: last ? 700 : 400, s: last ? 30 : 24, c: last ? GOLDL : INK });
     y += rh;
@@ -2622,6 +2650,73 @@ function drawInvoice(r, logo) {
   txt('رقم وثيقة العمل الحر: \u2066FL-255870895\u2069', fx, fy + 160, { a: 'center', s: 23, c: '#444' });
   c.fillStyle = '#111'; c.fillRect(M, fy + 185, W - 2 * M, 14);
   return cv;
+}
+// ===== الفاتورة الداخلية لطلب ريمدي (المالك 12-12، النسخة 201): لا تُرسل للعميل =====
+// عمولة ريمدي 25% من سعر قطع صفحة ريمدي بعد الخصم، ولا يتحمل عمولة ميسر. عمولة ميسر (من الإعدادات) على كامل المدفوع وتتحملها راكس.
+function remSplitOf(r) {
+  const BS = Object.assign({}, DEF_SETTINGS, (typeof DATA !== 'undefined' && DATA && DATA.settings) || {}), shp = Math.max(0, Number(r.ship) || 0);
+  const rem = r2(remBase(r)), rax = r2((Number(r.total) || 0) - rem), paid = r2((Number(r.total) || 0) + shp), gw = !!r.online && !r.cod;
+  const fee = gw ? r2(paid * (Number(BS.payFee) || 0) / 100 + (Number(BS.payFix) || 0)) : 0, com = remComm(r);
+  return { rem, rax, shp, paid, gw, fee, com, ours: r2(paid - fee - com), pct: Number(BS.payFee) || 0, fix: Number(BS.payFix) || 0 };
+}
+function drawInternal(r, logo) {
+  const W = 1240, H = 1754, M = 80, R = W - M, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), F = '"IBM Plex Sans Arabic","Geeza Pro",Tahoma,Arial,sans-serif';
+  const GOLD = '#B8902A', GOLDL = '#E0B64A', CREAM = '#FBF5E6', LINE = '#D9D2C0', INK = '#1a1a1a', REMC = '#2e6b4f';
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  const txt = (t, x, y, o = {}) => { c.font = (o.w || 400) + ' ' + (o.s || 24) + 'px ' + F; c.fillStyle = o.c || INK; c.textAlign = o.a || 'right'; c.direction = o.ltr ? 'ltr' : 'rtl'; c.textBaseline = 'middle'; let s = String(t); if (o.max) while (s.length > 1 && c.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; c.fillText(s, x, y); };
+  const box = (x, y, w, h, fill) => { if (fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); } c.strokeStyle = LINE; c.lineWidth = 1.5; c.strokeRect(x, y, w, h); };
+  const money = v => fmt(v) + ' ر.س', d = remSplitOf(r);
+  if (logo) { const lh = 110, lw = lh * logo.width / logo.height; c.drawImage(logo, M, 60, lw, lh); }
+  txt('فاتورة داخلية: ريمدي × راكس', R, 92, { s: 40, w: 700, c: GOLD });
+  txt('للاستخدام الداخلي فقط، لا تُرسل للعميل', R, 142, { s: 22, c: '#b23b3b', w: 600 });
+  c.fillStyle = GOLD; c.fillRect(M, 190, W - 2 * M, 5);
+  let y = 220; const rh = 50, lab = 210;
+  [['رقم الطلب', '⁦ORD-' + r.num + '⁩', 'التاريخ', r.date || ''], ['اسم العميل', r.client || '', 'طريقة الدفع', d.gw ? 'دفع إلكتروني (ميسر)' : (r.cod ? 'الدفع عند الاستلام' : (PAY_LBL[r.pay] || 'غير إلكتروني'))]].forEach(([a, av, b, bv]) => {
+    box(R - lab, y, lab, rh, '#F1ECE0'); txt(a, R - 14, y + rh / 2, { w: 700 }); box(W / 2, y, R - lab - W / 2, rh); txt(av, R - lab - 14, y + rh / 2, { max: R - lab - W / 2 - 24 });
+    box(W / 2 - lab, y, lab, rh, '#F1ECE0'); txt(b, W / 2 - 14, y + rh / 2, { w: 700 }); box(M, y, W / 2 - lab - M, rh); txt(bv, W / 2 - lab - 14, y + rh / 2, { max: W / 2 - lab - M - 24 }); y += rh; });
+  // القطع
+  y += 30; const xs = [[R - 70, 70], [R - 650, 580], [R - 760, 110], [R - 930, 170], [M, R - 930 - M]];
+  box(M, y, W - 2 * M, rh, '#111'); ['#', 'القطعة', 'العدد', 'السعر', 'القسم'].forEach((h, k) => txt(h, xs[k][0] + xs[k][1] / 2, y + rh / 2, { a: 'center', c: GOLDL, w: 700 })); y += rh;
+  const its = r.items && r.items.length ? r.items : [{ desc: r.desc, q: r.qty, line: r.total }], all = !!r.spc || !its.some(i => i.rm);
+  its.forEach((it, k) => { const isR = all || !!it.rm, f = k % 2 ? CREAM : '#fff';
+    xs.forEach(([x, w]) => box(x, y, w, rh, f));
+    txt(k + 1, xs[0][0] + xs[0][1] / 2, y + rh / 2, { a: 'center', c: '#888', ltr: true });
+    txt(withColor(it), xs[1][0] + xs[1][1] - 14, y + rh / 2, { max: xs[1][1] - 28 });
+    txt(it.q || 1, xs[2][0] + xs[2][1] / 2, y + rh / 2, { a: 'center', ltr: true });
+    txt(it.gift ? 'هدية' : money(+it.line || 0), xs[3][0] + xs[3][1] / 2, y + rh / 2, { a: 'center' });
+    txt(isR ? 'ريمدي' : 'راكس', xs[4][0] + xs[4][1] / 2, y + rh / 2, { a: 'center', w: 700, c: isR ? REMC : GOLD });
+    y += rh; });
+  // التوزيع
+  y += 40; txt('توزيع المبلغ', R, y, { s: 30, w: 700, c: GOLD }); y += 34;
+  const rows = [['سعر منتجات ريمدي' + (Number(r.disc) > 0 ? ' (بعد الخصم)' : ''), money(d.rem), '']]
+    .concat(d.rax > 0.004 ? [['سعر منتجات راكس', money(d.rax), '']] : [], d.shp > 0 ? [['التوصيل', money(d.shp), '']] : [],
+      [['إجمالي المدفوع من العميل', money(d.paid), 'b'],
+       ['عمولة ميسر' + (d.gw ? ' (' + fmt(d.pct) + '% + ' + fmt(d.fix) + ' ريال على كامل المدفوع)' : ''), d.gw ? '− ' + money(d.fee) : 'لا يوجد', ''],
+       ['عمولة ريمدي 25% من سعر منتجات ريمدي', '− ' + money(d.com), ''],
+       ['لصالح ريمدي', money(d.com), 'rem'],
+       ['لصالح راكس (بعد خصم ميسر وعمولة ريمدي)', money(d.ours), 'rax']]);
+  const vw = 300;
+  rows.forEach(([l, v, k]) => { const hl = k === 'rem' || k === 'rax', fill = k === 'rem' ? '#E6F2EC' : k === 'rax' ? '#111' : k === 'b' ? '#F1ECE0' : '#fff';
+    box(M + vw, y, W - 2 * M - vw, rh + (hl ? 10 : 0), fill); box(M, y, vw, rh + (hl ? 10 : 0), fill);
+    const col = k === 'rax' ? GOLDL : k === 'rem' ? REMC : INK, yy = y + (rh + (hl ? 10 : 0)) / 2;
+    txt(l, R - 16, yy, { w: hl || k === 'b' ? 700 : 400, c: col, s: hl ? 27 : 24, max: W - 2 * M - vw - 32 });
+    txt(v, M + vw / 2, yy, { a: 'center', w: hl || k === 'b' ? 700 : 400, c: col, s: hl ? 30 : 24 });
+    y += rh + (hl ? 10 : 0); });
+  y += 30;
+  const notes = ['عمولة ريمدي تُحسب على سعر قطع صفحة ريمدي بعد الخصم، بدون التوصيل (البندان 3.1 و3.4).', 'ريمدي لا يتحمل عمولة ميسر؛ تتحملها راكس كاملة وتُخصم من حصتها.', 'عمولة ميسر محسوبة من نسبة الإعدادات في البرنامج، وقد تختلف قليلًا عن كشف ميسر الفعلي.'];
+  notes.forEach(n => { txt('• ' + n, R, y, { s: 21, c: '#555', max: W - 2 * M }); y += 36; });
+  c.fillStyle = GOLD; c.fillRect(M, H - 110, W - 2 * M, 5);
+  txt('RAX3D: نسخة داخلية لحساب ريمدي، ليست فاتورة عميل', W / 2, H - 70, { a: 'center', s: 22, w: 700, c: GOLD });
+  return cv;
+}
+function internalPdf(r) {
+  const fontReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 30px "IBM Plex Sans Arabic"'), document.fonts.load('400 24px "IBM Plex Sans Arabic"')]).catch(() => {}) : Promise.resolve();
+  return Promise.all([getLogo(), fontReady]).then(([logo]) => {
+    const cv = drawInternal(r, logo), url = cv.toDataURL('image/jpeg', 0.9), bin = atob(url.split(',')[1]);
+    const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { blob: jpegToPdf({ bytes, w: cv.width, h: cv.height }, 595.28, 841.89), preview: url };
+  });
 }
 function imagesToPdf(jpegs, wPt, hPt) {   // PDF من صفحة أو أكثر (كل صفحة صورة JPEG)
   const enc = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
@@ -3794,7 +3889,7 @@ function dashHtml() {
 }
 function remStatCard() {   // بطاقة «ربح ريمدي»: المبيعات، العمولة، الصافي لنا (كل الفواتير السليمة)
   const rs = DATA.log.filter(r => isLive(r) && isRem(r)); if (!rs.length) return SC === 'rem' ? '<div class="period"><h3>' + REM_LOGO + '</h3><p class="hint" style="margin:0">لا فواتير من باركود ريمدي بعد.</p></div>' : '';
-  const t = DATA.today, m = t.slice(0, 7), sum = (a, f) => a.reduce((x, r) => x + f(r), 0), blk = (n, a) => `<div class="period"><h3>${n}</h3><div class="kv"><div>الفواتير<b>${a.length}</b></div><div>مبيعات ريمدي<b>${fmt(sum(a, r => r2(remBase(r))))}</b></div><div>عمولة ريمدي (25%)<b style="color:#e08a2e">${fmt(sum(a, remComm))}</b></div><div>ربحنا قبل العمولة<b>${fmt(sum(a, r => Number(r.profit) || 0))}</b></div><div>صافي ربحنا بعد العمولة<b style="color:var(--good)">${fmt(sum(a, r => (Number(r.profit) || 0) - remComm(r)))}</b></div></div></div>`;
+  const t = DATA.today, m = t.slice(0, 7), sum = (a, f) => a.reduce((x, r) => x + f(r), 0), blk = (n, a) => `<div class="period"><h3>${n}</h3><div class="kv"><div>الفواتير<b>${a.length}</b></div><div>مبيعات ريمدي<b>${fmt(sum(a, r => r2(remBase(r))))}</b></div><div>عمولة ريمدي (25%)<b style="color:#e08a2e">${fmt(sum(a, remComm))}</b></div><div>ربحنا قبل العمولة<b>${fmt(sum(a, remProfit))}</b></div><div>صافي ربحنا بعد العمولة<b style="color:var(--good)">${fmt(sum(a, r => remProfit(r) - remComm(r)))}</b></div></div></div>`;
   return blk(REM_LOGO + ' ربح — هذا الشهر', rs.filter(r => String(r.date).startsWith(m))) + blk(REM_LOGO + ' ربح — الإجمالي', rs);
 }
 document.addEventListener('click', e => { const b = e.target.closest('#statSc [data-sc]'); if (!b) return; SC = b.dataset.sc; renderStats(); });
@@ -3962,11 +4057,12 @@ function deliverFile(blob, name, cap) {
 const safeName = t => String(t).replace(/[\\/:*?"<>|]+/g, '-').trim();
 
 // تحميل PDF من Drive وتجهيزه (يحتاج ضغطتين لأن الآيفون يطلب أن تكون المشاركة بضغطة مباشرة)
-function fetchPdf(num, cb) {
+function fetchPdf(num, cb, internal) {
   const db = loadDb(), id = String(num), pick = L => id.indexOf(':') > 0 ? (L || []).find(x => rk(x) === id) : (L || []).slice().reverse().find(x => String(x.num) === id);
   // مدخل البيانات يشوف فواتير الموقع والبرنامج من النسخة السحابية (DATA.log) وهي مو في قاعدة جواله المحلية، فنرجع لها إذا ما لقينا الفاتورة محلياً
   const r = pick(db.log) || (typeof DATA !== 'undefined' && DATA ? pick(DATA.log) : null);
   if (!r) { cb(new Error('الفاتورة غير موجودة')); return; }
+  if (internal) { internalPdf(r).then(o => cb(null, o.blob, safeName('فاتورة داخلية ريمدي ' + r.num + '.pdf'), o.preview)).catch(e => cb(e)); return; }
   invoicePdf(r, isLive(r) ? null : { label: 'ملغاة', sub: 'تاريخ الإلغاء ' + (r.voidAt || '') }).then(o => cb(null, o.blob, safeName('فاتورة ' + r.num + (r.client ? ' - ' + r.client : '') + '.pdf'), o.preview))
     .catch(e => cb(e));
 }
@@ -4000,29 +4096,29 @@ function mailInvoice(id, kind) {
     mailFile(blob, name, subj, { msg: '📎 مرفق ملف الفاتورة رقم ' + r.num + ' بصيغة PDF' });
   });
 }
-function savePdf(num, cap) {
-  openFileSheet('فاتورة رقم ' + String(num).split(':').pop(), cap ? 'ستُرسل الفاتورة مع رابط المتابعة' : ''); fileCaption = cap || '';
+function savePdf(num, cap, internal) {
+  openFileSheet((internal ? 'فاتورة داخلية رقم ' : 'فاتورة رقم ') + String(num).split(':').pop(), internal ? 'للاستخدام الداخلي فقط، لا تُرسل للعميل' : cap ? 'ستُرسل الفاتورة مع رابط المتابعة' : ''); fileCaption = internal ? '' : cap || '';
   fetchPdf(num, (err, blob, name, prev) => {
     if (err) { $('fileMsg').textContent = 'تعذّر تجهيز الـ PDF: ' + ((err && err.message) || err); $('fileGo').textContent = 'غير متاح'; return; }
     fileReady(blob, name, prev);
-  });
+  }, internal);
 }
 // ===== السجل (11-21): أرشيف نظيف للقراءة فقط؛ الإدارة والمتابعة والتعديل في تبويب «الطلبات» =====
 let LOG_LIM = 60, LOG_SC = 'all';
 function renderLog() {
   if (!DATA) return;
   const q = $('lq').value.trim().toLowerCase(), all = DATA.log.slice().sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0));
-  const remN = all.filter(isRem).length;
-  $('logSc').innerHTML = [['all', '🔀 راكس + ريمدي مع بعض', all.length], ['rem', '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>', remN], ['rax', 'راكس فقط', all.length - remN]].map(([k, n, c]) => `<button type="button" data-lsc="${k}" class="${LOG_SC === k ? 'save' : 'ghost'}">${n}<b>${c}</b></button>`).join('');
-  const rows = all.filter(r => (LOG_SC === 'all' || (LOG_SC === 'rem') === isRem(r)) && (!q || ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '')).toLowerCase().includes(q)));
+  const remN = all.filter(isRem).length, raxN = all.filter(r => !isRem(r) || remMixed(r)).length;   // 201: الطلب المختلط يُعدّ في القسمين
+  $('logSc').innerHTML = [['all', '🔀 راكس + ريمدي مع بعض', all.length], ['rem', '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>', remN], ['rax', 'راكس فقط', raxN]].map(([k, n, c]) => `<button type="button" data-lsc="${k}" class="${LOG_SC === k ? 'save' : 'ghost'}">${n}<b>${c}</b></button>`).join('');
+  const rows = all.flatMap(r => LOG_SC !== 'all' && remMixed(r) ? [remPart(r, LOG_SC === 'rem')] : LOG_SC === 'all' || (LOG_SC === 'rem') === isRem(r) ? [r] : []).filter(r => (!q || ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '')).toLowerCase().includes(q)));
   const shown = rows.slice(0, LOG_LIM), live = rows.filter(isLive), sale = live.reduce((a, r) => a + (Number(r.total) || 0), 0);
   $('logCount').innerHTML = rows.length ? `${rows.length} فاتورة<span class="adm"> · المبيعات ${fmt(sale)} ريال</span>` : '';
-  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isRem(r) ? ' <span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>' : ''}${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${esc(r.desc || '')}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button></div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
+  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isRem(r) ? ' <span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>' : ''}${r._part ? ' <span class="tag">' + (r._part === 'rem' ? 'قطع ريمدي من طلب مختلط' : 'قطع راكس من طلب مختلط مع ريمدي') + '</span>' : ''}${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${r._part ? esc(r.desc || '') : remDescHtml(r)}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button>${isRem(r) || r._part ? `<button class="pdf adm" data-dli="${esc(rk(r))}">🧾 داخلية</button>` : ''}</div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
     : '<div class="empty">' + (q ? 'لا توجد فاتورة تطابق البحث' : 'لا توجد فواتير بعد.') + '</div>';
 }
 $('logSc').addEventListener('click', e => { const b = e.target.closest('[data-lsc]'); if (!b) return; LOG_SC = b.dataset.lsc; LOG_LIM = 60; renderLog(); });
 $('lq').oninput = () => { LOG_LIM = 60; renderLog(); };
-$('logList').addEventListener('click', e => { if (e.target.closest('[data-lmore]')) { LOG_LIM += 60; renderLog(); return; } const b = e.target.closest('[data-dl]'); if (b) savePdf(b.dataset.num); });
+$('logList').addEventListener('click', e => { if (e.target.closest('[data-lmore]')) { LOG_LIM += 60; renderLog(); return; } const bi = e.target.closest('[data-dli]'); if (bi) { savePdf(bi.dataset.dli, '', true); return; } const b = e.target.closest('[data-dl]'); if (b) savePdf(b.dataset.num); });
 // سجل الفواتير (Excel)
 function buildLogXlsx(log, title) {
   const admin = DATA.role === 'admin';
