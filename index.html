@@ -209,7 +209,7 @@ input[type=number],input[data-num]{direction:ltr;text-align:center}
 #pinErr{color:var(--bad);margin:0 0 14px;min-height:22px}
 .logout{border:0;background:none;color:var(--mute);font-size:12px;padding:0;margin-top:4px;cursor:pointer;text-decoration:underline}
 @media (prefers-reduced-motion:no-preference){.sheet .box{animation:up .25s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}
-.rlg{display:inline-flex;align-items:center;background:#f6f2dc;border-radius:8px;padding:2px 7px;vertical-align:middle}.rlg img{height:16px;width:auto;display:block}
+.rlg{display:inline-flex;align-items:center;background:#f6f2dc;border-radius:8px;padding:2px 7px;vertical-align:middle}.rlg img{height:16px;width:auto;display:block}#stats .period h3 .rlg img{height:22px}
 </style>
 <style>.tools{display:flex;gap:8px;margin-bottom:12px}
 .tools .ghost{padding:11px;font-size:15px}
@@ -796,7 +796,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '199';
+const APP_VERSION = '200';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1944,6 +1944,7 @@ function ordCard(r, bal) {
 // ما لنا = المدفوع − عمولته. «تم السداد» لكل شهر يُحفظ على هذا الجهاز فقط (localStorage) لحساب «ما علينا لريمدي».
 const REMEDY_RATE = 0.25, REM_PAID_KEY = 'rax3d_remedy_paid';
 // ===== نطاق ريمدي (المالك 12-02): عمولة ريمدي تُخصم من ربح طلباتها في الإحصائيات =====
+const REM_LOGO = '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>';   // شعار ريمدي في الإحصائيات (200)
 let SC = 'all';   // all | rax (طلبات راكس فقط) | rem (طلبات ريمدي فقط)
 const isRem = r => r.src === 'REMEDY';
 const remComm = r => isRem(r) ? r2(r2(remBase(r)) * REMEDY_RATE) : 0;
@@ -1951,7 +1952,7 @@ function scLog() {   // سجل بحسب النطاق؛ ربح طلبات ريم�
   return DATA.log.filter(r => SC === 'all' || (SC === 'rem') === isRem(r)).map(r => isRem(r) ? Object.assign({}, r, { profit: (Number(r.profit) || 0) - remComm(r), comm: remComm(r) }) : r);
 }
 function scBar(id) {
-  const b = [['all', '🔀 الكل'], ['rax', 'RAX3D فقط'], ['rem', '🤝 ريمدي فقط']];
+  const b = [['all', '🔀 الكل'], ['rax', 'RAX3D فقط'], ['rem', REM_LOGO + ' فقط']];
   return b.map(([k, n]) => `<button type="button" data-sc="${k}" class="${SC === k ? 'save' : 'ghost'}">${n}</button>`).join('');
 }
 let REM_M = '';
@@ -3792,9 +3793,9 @@ function dashHtml() {
   <div class="period"><h3>🔔 تنبيهات</h3>${al.length ? al.map(x => '<p style="margin:0 0 8px;line-height:1.8;font-size:13px">' + x + '</p>').join('') : '<p class="hint" style="margin:0">✅ لا توجد تنبيهات: لا نقص في الألوان ولا طلبات متأخرة.</p>'}</div>`;
 }
 function remStatCard() {   // بطاقة «ربح ريمدي»: المبيعات، العمولة، الصافي لنا (كل الفواتير السليمة)
-  const rs = DATA.log.filter(r => isLive(r) && isRem(r)); if (!rs.length) return SC === 'rem' ? '<div class="period"><h3>🤝 ريمدي</h3><p class="hint" style="margin:0">لا فواتير من باركود ريمدي بعد.</p></div>' : '';
+  const rs = DATA.log.filter(r => isLive(r) && isRem(r)); if (!rs.length) return SC === 'rem' ? '<div class="period"><h3>' + REM_LOGO + '</h3><p class="hint" style="margin:0">لا فواتير من باركود ريمدي بعد.</p></div>' : '';
   const t = DATA.today, m = t.slice(0, 7), sum = (a, f) => a.reduce((x, r) => x + f(r), 0), blk = (n, a) => `<div class="period"><h3>${n}</h3><div class="kv"><div>الفواتير<b>${a.length}</b></div><div>مبيعات ريمدي<b>${fmt(sum(a, r => r2(remBase(r))))}</b></div><div>عمولة ريمدي (25%)<b style="color:#e08a2e">${fmt(sum(a, remComm))}</b></div><div>ربحنا قبل العمولة<b>${fmt(sum(a, r => Number(r.profit) || 0))}</b></div><div>صافي ربحنا بعد العمولة<b style="color:var(--good)">${fmt(sum(a, r => (Number(r.profit) || 0) - remComm(r)))}</b></div></div></div>`;
-  return blk('🤝 ربح ريمدي — هذا الشهر', rs.filter(r => String(r.date).startsWith(m))) + blk('🤝 ربح ريمدي — الإجمالي', rs);
+  return blk(REM_LOGO + ' ربح — هذا الشهر', rs.filter(r => String(r.date).startsWith(m))) + blk(REM_LOGO + ' ربح — الإجمالي', rs);
 }
 document.addEventListener('click', e => { const b = e.target.closest('#statSc [data-sc]'); if (!b) return; SC = b.dataset.sc; renderStats(); });
 document.addEventListener('click', e => { const b = e.target.closest('#topSc [data-sc]'); if (!b) return; SC = b.dataset.sc; renderTop(); });
