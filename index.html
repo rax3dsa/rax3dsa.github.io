@@ -1939,7 +1939,7 @@ function ordCard(r, bal) {
     <div class="meta"><span><b dir="ltr" style="color:var(--gold-t)">ORD-${N}</b> &nbsp; ${esc(r.date || '')}${r.phone ? ' &nbsp; <a href="tel:' + esc(r.phone) + '" dir="ltr">' + esc(r.phone) + '</a>' : ''}${r.code ? ' &nbsp; <span dir="ltr">' + esc(r.code) + '</span>' : ''}</span></div>
     ${pay ? `<div class="hint" style="margin:6px 0 0">${pay}</div>` : ''}
     ${live ? `<div class="ostp${st === 4 ? ' done' : ''}"><span class="bar5">${[0, 1, 2, 3, 4].map(i => `<i${i <= st ? ' class="on"' : ''}></i>`).join('')}</span><span>${esc(STAGES[st])}</span></div>` : ''}
-    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${wa && !pend && rvItems(r).length ? `<button type="button" class="pdf" data-orv="${N}">⭐ اطلب تقييم المنتج</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button></div>
+    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${wa && !pend && rvItems(r).length ? `<button type="button" class="pdf" data-orv="${N}">⭐ اطلب تقييم المنتج</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button>${isRem(r) && !pend ? `<button class="pdf adm" data-dli="${K}">🧾 الفاتورة الداخلية</button>` : ''}</div>
     ${live ? `<div class="mk"><label class="ostg">📦 مرحلة الطلب (للعميل في المتجر) <select data-stg data-key="${K}" data-num="${N}">${STAGES.map((n, i) => `<option value="${i}"${st === i ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div><div class="adm mk">${prn}${marks}${gift}</div>` : ''}
   </div>`;
 }
@@ -2367,6 +2367,7 @@ document.getElementById('ordList').addEventListener('click', e => {
     drawLabel(r).then(cv => cv.toBlob(bl => { if (!bl) { toast('تعذّر إنشاء الملصق'); return; } shareBlob(bl, 'ملصق-ORD-' + r.num + '.png').catch(er => toast('تعذّر الحفظ: ' + ((er && er.message) || er))); }, 'image/png'));
     return;
   }
+  const di = e.target.closest('[data-dli]'); if (di) { savePdf(di.dataset.dli, '', true); return; }
   const d = e.target.closest('[data-dl]'); if (d) { if (d.dataset.pend) { toast('الفاتورة لم تُستلم بعد: اضغط تحديث ثم أعد المحاولة'); return; } savePdf(d.dataset.num); return; }
   const rv = e.target.closest('[data-orv]'); if (rv) {
     const r = ordAll().find(x => String(x.num) === String(rv.dataset.orv)); if (!r) return;
@@ -2649,6 +2650,73 @@ function drawInvoice(r, logo) {
   txt('رقم وثيقة العمل الحر: \u2066FL-255870895\u2069', fx, fy + 160, { a: 'center', s: 23, c: '#444' });
   c.fillStyle = '#111'; c.fillRect(M, fy + 185, W - 2 * M, 14);
   return cv;
+}
+// ===== الفاتورة الداخلية لطلب ريمدي (المالك 12-12، النسخة 201): لا تُرسل للعميل =====
+// عمولة ريمدي 25% من سعر قطع صفحة ريمدي بعد الخصم، ولا يتحمل عمولة ميسر. عمولة ميسر (من الإعدادات) على كامل المدفوع وتتحملها راكس.
+function remSplitOf(r) {
+  const BS = Object.assign({}, DEF_SETTINGS, (typeof DATA !== 'undefined' && DATA && DATA.settings) || {}), shp = Math.max(0, Number(r.ship) || 0);
+  const rem = r2(remBase(r)), rax = r2((Number(r.total) || 0) - rem), paid = r2((Number(r.total) || 0) + shp), gw = !!r.online && !r.cod;
+  const fee = gw ? r2(paid * (Number(BS.payFee) || 0) / 100 + (Number(BS.payFix) || 0)) : 0, com = remComm(r);
+  return { rem, rax, shp, paid, gw, fee, com, ours: r2(paid - fee - com), pct: Number(BS.payFee) || 0, fix: Number(BS.payFix) || 0 };
+}
+function drawInternal(r, logo) {
+  const W = 1240, H = 1754, M = 80, R = W - M, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), F = '"IBM Plex Sans Arabic","Geeza Pro",Tahoma,Arial,sans-serif';
+  const GOLD = '#B8902A', GOLDL = '#E0B64A', CREAM = '#FBF5E6', LINE = '#D9D2C0', INK = '#1a1a1a', REMC = '#2e6b4f';
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  const txt = (t, x, y, o = {}) => { c.font = (o.w || 400) + ' ' + (o.s || 24) + 'px ' + F; c.fillStyle = o.c || INK; c.textAlign = o.a || 'right'; c.direction = o.ltr ? 'ltr' : 'rtl'; c.textBaseline = 'middle'; let s = String(t); if (o.max) while (s.length > 1 && c.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; c.fillText(s, x, y); };
+  const box = (x, y, w, h, fill) => { if (fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); } c.strokeStyle = LINE; c.lineWidth = 1.5; c.strokeRect(x, y, w, h); };
+  const money = v => fmt(v) + ' ر.س', d = remSplitOf(r);
+  if (logo) { const lh = 110, lw = lh * logo.width / logo.height; c.drawImage(logo, M, 60, lw, lh); }
+  txt('فاتورة داخلية: ريمدي × راكس', R, 92, { s: 40, w: 700, c: GOLD });
+  txt('للاستخدام الداخلي فقط، لا تُرسل للعميل', R, 142, { s: 22, c: '#b23b3b', w: 600 });
+  c.fillStyle = GOLD; c.fillRect(M, 190, W - 2 * M, 5);
+  let y = 220; const rh = 50, lab = 210;
+  [['رقم الطلب', '⁦ORD-' + r.num + '⁩', 'التاريخ', r.date || ''], ['اسم العميل', r.client || '', 'طريقة الدفع', d.gw ? 'دفع إلكتروني (ميسر)' : (r.cod ? 'الدفع عند الاستلام' : (PAY_LBL[r.pay] || 'غير إلكتروني'))]].forEach(([a, av, b, bv]) => {
+    box(R - lab, y, lab, rh, '#F1ECE0'); txt(a, R - 14, y + rh / 2, { w: 700 }); box(W / 2, y, R - lab - W / 2, rh); txt(av, R - lab - 14, y + rh / 2, { max: R - lab - W / 2 - 24 });
+    box(W / 2 - lab, y, lab, rh, '#F1ECE0'); txt(b, W / 2 - 14, y + rh / 2, { w: 700 }); box(M, y, W / 2 - lab - M, rh); txt(bv, W / 2 - lab - 14, y + rh / 2, { max: W / 2 - lab - M - 24 }); y += rh; });
+  // القطع
+  y += 30; const xs = [[R - 70, 70], [R - 650, 580], [R - 760, 110], [R - 930, 170], [M, R - 930 - M]];
+  box(M, y, W - 2 * M, rh, '#111'); ['#', 'القطعة', 'العدد', 'السعر', 'القسم'].forEach((h, k) => txt(h, xs[k][0] + xs[k][1] / 2, y + rh / 2, { a: 'center', c: GOLDL, w: 700 })); y += rh;
+  const its = r.items && r.items.length ? r.items : [{ desc: r.desc, q: r.qty, line: r.total }], all = !!r.spc || !its.some(i => i.rm);
+  its.forEach((it, k) => { const isR = all || !!it.rm, f = k % 2 ? CREAM : '#fff';
+    xs.forEach(([x, w]) => box(x, y, w, rh, f));
+    txt(k + 1, xs[0][0] + xs[0][1] / 2, y + rh / 2, { a: 'center', c: '#888', ltr: true });
+    txt(withColor(it), xs[1][0] + xs[1][1] - 14, y + rh / 2, { max: xs[1][1] - 28 });
+    txt(it.q || 1, xs[2][0] + xs[2][1] / 2, y + rh / 2, { a: 'center', ltr: true });
+    txt(it.gift ? 'هدية' : money(+it.line || 0), xs[3][0] + xs[3][1] / 2, y + rh / 2, { a: 'center' });
+    txt(isR ? 'ريمدي' : 'راكس', xs[4][0] + xs[4][1] / 2, y + rh / 2, { a: 'center', w: 700, c: isR ? REMC : GOLD });
+    y += rh; });
+  // التوزيع
+  y += 40; txt('توزيع المبلغ', R, y, { s: 30, w: 700, c: GOLD }); y += 34;
+  const rows = [['سعر منتجات ريمدي' + (Number(r.disc) > 0 ? ' (بعد الخصم)' : ''), money(d.rem), '']]
+    .concat(d.rax > 0.004 ? [['سعر منتجات راكس', money(d.rax), '']] : [], d.shp > 0 ? [['التوصيل', money(d.shp), '']] : [],
+      [['إجمالي المدفوع من العميل', money(d.paid), 'b'],
+       ['عمولة ميسر' + (d.gw ? ' (' + fmt(d.pct) + '% + ' + fmt(d.fix) + ' ريال على كامل المدفوع)' : ''), d.gw ? '− ' + money(d.fee) : 'لا يوجد', ''],
+       ['عمولة ريمدي 25% من سعر منتجات ريمدي', '− ' + money(d.com), ''],
+       ['لصالح ريمدي', money(d.com), 'rem'],
+       ['لصالح راكس (بعد خصم ميسر وعمولة ريمدي)', money(d.ours), 'rax']]);
+  const vw = 300;
+  rows.forEach(([l, v, k]) => { const hl = k === 'rem' || k === 'rax', fill = k === 'rem' ? '#E6F2EC' : k === 'rax' ? '#111' : k === 'b' ? '#F1ECE0' : '#fff';
+    box(M + vw, y, W - 2 * M - vw, rh + (hl ? 10 : 0), fill); box(M, y, vw, rh + (hl ? 10 : 0), fill);
+    const col = k === 'rax' ? GOLDL : k === 'rem' ? REMC : INK, yy = y + (rh + (hl ? 10 : 0)) / 2;
+    txt(l, R - 16, yy, { w: hl || k === 'b' ? 700 : 400, c: col, s: hl ? 27 : 24, max: W - 2 * M - vw - 32 });
+    txt(v, M + vw / 2, yy, { a: 'center', w: hl || k === 'b' ? 700 : 400, c: col, s: hl ? 30 : 24 });
+    y += rh + (hl ? 10 : 0); });
+  y += 30;
+  const notes = ['عمولة ريمدي تُحسب على سعر قطع صفحة ريمدي بعد الخصم، بدون التوصيل (البندان 3.1 و3.4).', 'ريمدي لا يتحمل عمولة ميسر؛ تتحملها راكس كاملة وتُخصم من حصتها.', 'عمولة ميسر محسوبة من نسبة الإعدادات في البرنامج، وقد تختلف قليلًا عن كشف ميسر الفعلي.'];
+  notes.forEach(n => { txt('• ' + n, R, y, { s: 21, c: '#555', max: W - 2 * M }); y += 36; });
+  c.fillStyle = GOLD; c.fillRect(M, H - 110, W - 2 * M, 5);
+  txt('RAX3D: نسخة داخلية لحساب ريمدي، ليست فاتورة عميل', W / 2, H - 70, { a: 'center', s: 22, w: 700, c: GOLD });
+  return cv;
+}
+function internalPdf(r) {
+  const fontReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 30px "IBM Plex Sans Arabic"'), document.fonts.load('400 24px "IBM Plex Sans Arabic"')]).catch(() => {}) : Promise.resolve();
+  return Promise.all([getLogo(), fontReady]).then(([logo]) => {
+    const cv = drawInternal(r, logo), url = cv.toDataURL('image/jpeg', 0.9), bin = atob(url.split(',')[1]);
+    const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { blob: jpegToPdf({ bytes, w: cv.width, h: cv.height }, 595.28, 841.89), preview: url };
+  });
 }
 function imagesToPdf(jpegs, wPt, hPt) {   // PDF من صفحة أو أكثر (كل صفحة صورة JPEG)
   const enc = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
@@ -3989,11 +4057,12 @@ function deliverFile(blob, name, cap) {
 const safeName = t => String(t).replace(/[\\/:*?"<>|]+/g, '-').trim();
 
 // تحميل PDF من Drive وتجهيزه (يحتاج ضغطتين لأن الآيفون يطلب أن تكون المشاركة بضغطة مباشرة)
-function fetchPdf(num, cb) {
+function fetchPdf(num, cb, internal) {
   const db = loadDb(), id = String(num), pick = L => id.indexOf(':') > 0 ? (L || []).find(x => rk(x) === id) : (L || []).slice().reverse().find(x => String(x.num) === id);
   // مدخل البيانات يشوف فواتير الموقع والبرنامج من النسخة السحابية (DATA.log) وهي مو في قاعدة جواله المحلية، فنرجع لها إذا ما لقينا الفاتورة محلياً
   const r = pick(db.log) || (typeof DATA !== 'undefined' && DATA ? pick(DATA.log) : null);
   if (!r) { cb(new Error('الفاتورة غير موجودة')); return; }
+  if (internal) { internalPdf(r).then(o => cb(null, o.blob, safeName('فاتورة داخلية ريمدي ' + r.num + '.pdf'), o.preview)).catch(e => cb(e)); return; }
   invoicePdf(r, isLive(r) ? null : { label: 'ملغاة', sub: 'تاريخ الإلغاء ' + (r.voidAt || '') }).then(o => cb(null, o.blob, safeName('فاتورة ' + r.num + (r.client ? ' - ' + r.client : '') + '.pdf'), o.preview))
     .catch(e => cb(e));
 }
@@ -4027,12 +4096,12 @@ function mailInvoice(id, kind) {
     mailFile(blob, name, subj, { msg: '📎 مرفق ملف الفاتورة رقم ' + r.num + ' بصيغة PDF' });
   });
 }
-function savePdf(num, cap) {
-  openFileSheet('فاتورة رقم ' + String(num).split(':').pop(), cap ? 'ستُرسل الفاتورة مع رابط المتابعة' : ''); fileCaption = cap || '';
+function savePdf(num, cap, internal) {
+  openFileSheet((internal ? 'فاتورة داخلية رقم ' : 'فاتورة رقم ') + String(num).split(':').pop(), internal ? 'للاستخدام الداخلي فقط، لا تُرسل للعميل' : cap ? 'ستُرسل الفاتورة مع رابط المتابعة' : ''); fileCaption = internal ? '' : cap || '';
   fetchPdf(num, (err, blob, name, prev) => {
     if (err) { $('fileMsg').textContent = 'تعذّر تجهيز الـ PDF: ' + ((err && err.message) || err); $('fileGo').textContent = 'غير متاح'; return; }
     fileReady(blob, name, prev);
-  });
+  }, internal);
 }
 // ===== السجل (11-21): أرشيف نظيف للقراءة فقط؛ الإدارة والمتابعة والتعديل في تبويب «الطلبات» =====
 let LOG_LIM = 60, LOG_SC = 'all';
@@ -4044,12 +4113,12 @@ function renderLog() {
   const rows = all.flatMap(r => LOG_SC !== 'all' && remMixed(r) ? [remPart(r, LOG_SC === 'rem')] : LOG_SC === 'all' || (LOG_SC === 'rem') === isRem(r) ? [r] : []).filter(r => (!q || ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '')).toLowerCase().includes(q)));
   const shown = rows.slice(0, LOG_LIM), live = rows.filter(isLive), sale = live.reduce((a, r) => a + (Number(r.total) || 0), 0);
   $('logCount').innerHTML = rows.length ? `${rows.length} فاتورة<span class="adm"> · المبيعات ${fmt(sale)} ريال</span>` : '';
-  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isRem(r) ? ' <span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>' : ''}${r._part ? ' <span class="tag">' + (r._part === 'rem' ? 'قطع ريمدي من طلب مختلط' : 'قطع راكس من طلب مختلط مع ريمدي') + '</span>' : ''}${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${r._part ? esc(r.desc || '') : remDescHtml(r)}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button></div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
+  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isRem(r) ? ' <span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>' : ''}${r._part ? ' <span class="tag">' + (r._part === 'rem' ? 'قطع ريمدي من طلب مختلط' : 'قطع راكس من طلب مختلط مع ريمدي') + '</span>' : ''}${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${r._part ? esc(r.desc || '') : remDescHtml(r)}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button>${isRem(r) || r._part ? `<button class="pdf adm" data-dli="${esc(rk(r))}">🧾 داخلية</button>` : ''}</div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
     : '<div class="empty">' + (q ? 'لا توجد فاتورة تطابق البحث' : 'لا توجد فواتير بعد.') + '</div>';
 }
 $('logSc').addEventListener('click', e => { const b = e.target.closest('[data-lsc]'); if (!b) return; LOG_SC = b.dataset.lsc; LOG_LIM = 60; renderLog(); });
 $('lq').oninput = () => { LOG_LIM = 60; renderLog(); };
-$('logList').addEventListener('click', e => { if (e.target.closest('[data-lmore]')) { LOG_LIM += 60; renderLog(); return; } const b = e.target.closest('[data-dl]'); if (b) savePdf(b.dataset.num); });
+$('logList').addEventListener('click', e => { if (e.target.closest('[data-lmore]')) { LOG_LIM += 60; renderLog(); return; } const bi = e.target.closest('[data-dli]'); if (bi) { savePdf(bi.dataset.dli, '', true); return; } const b = e.target.closest('[data-dl]'); if (b) savePdf(b.dataset.num); });
 // سجل الفواتير (Excel)
 function buildLogXlsx(log, title) {
   const admin = DATA.role === 'admin';
