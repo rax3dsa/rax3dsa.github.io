@@ -796,7 +796,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '200';
+const APP_VERSION = '201';
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -1662,7 +1662,7 @@ const API = {
       let dp = Math.min(100, Math.max(0, +it.dp || 0));   // v47: الخصم % لكل قطعة (نفس منطق إنشاء الفاتورة)
       if (w > 0 && !auto && !(dp > 0) && sugg > 0 && unit > 0 && unit < sugg) { dp = Math.round((sugg - unit) / sugg * 1e6) / 1e4; unit = sugg; }   // v124: سعر أقل من المقترح ← خصم تلقائي (الإجمالي = سعرك بالضبط)
       return Object.assign({ desc: String(it.desc || '').trim() || o.desc || 'قطعة', color: String(it.color || '').slice(0, 60), q: q, unit: R2(unit), line: R2(unit * q), cost: R2(cost),
-        w: w, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, type: type, auto: auto, dp: dp, _d: R2(unit * q * dp / 100), _s: sugg }, w > 0 && +it.acc > 0 ? { acc: R2(+it.acc) } : {}, it.an ? { an: String(it.an).slice(0, 90) } : {});
+        w: w, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, type: type, auto: auto, dp: dp, _d: R2(unit * q * dp / 100), _s: sugg }, w > 0 && +it.acc > 0 ? { acc: R2(+it.acc) } : {}, it.an ? { an: String(it.an).slice(0, 90) } : {}, o.rm ? { rm: 1 } : {});   // 201: القطعة تبقى من صفحة ريمدي بعد التعديل
     }).filter(it => it.q > 0);
     if (!its.length) throw new Error('لازم تبقى قطعة واحدة على الأقل');
     if (!its.some(i => !i.gift)) throw new Error('لازم تبقى قطعة مدفوعة واحدة على الأقل مع الهدية');
@@ -1673,6 +1673,10 @@ const API = {
     Object.assign(r, { client: String(d.client || '').trim(), phone: String(d.phone || '').trim(), items: its, sub: sub, disc: disc, total: total, sugg: sugg,
       qty: its.reduce((a, i) => a + (i.gift ? 0 : i.q), 0), desc: its.map(i => withColor(i) + (i.gift ? ' (هدية)' : ' (' + i.q + ')')).join(' ، '),
       profit: R2(total - its.reduce((a, i) => a + i.cost * i.q, 0)), edited: todayStr() });
+    if (r.rmdTotal != null && !r.spc) {   // 201: مبلغ ريمدي يُعاد حسابه من قطع صفحة ريمدي بعد التعديل (مثل المتجر)
+      r.rmdTotal = R2(its.reduce((a, i) => a + (i.rm ? i.line : 0), 0));
+      if (!(r.rmdTotal > 0)) { delete r.rmdTotal; if (r.src === 'REMEDY') delete r.src; }
+    }
     saveDb(db); publishPointsSoon(); return true;
   },
   async editPrice(d) {   // v118: مدخل البيانات يعدّل السعر المخصص فقط في فواتيره، ويوصل التعديل للدعم الفني
@@ -1931,7 +1935,7 @@ function ordCard(r, bal) {
   return `<div class="row"${loss ? ' style="border-color:var(--bad)"' : ''}>
     <div class="row-h"><b>${esc(r.client || 'بدون اسم')}</b><span class="amt"${!live ? ' style="text-decoration:line-through;opacity:.55"' : ''}>${fmt(Number(r.total) || 0)} ريال</span></div>
     <div class="otags">${tags}</div>
-    <p>${esc(r.desc || '')}</p>
+    <p>${remDescHtml(r)}</p>
     <div class="meta"><span><b dir="ltr" style="color:var(--gold-t)">ORD-${N}</b> &nbsp; ${esc(r.date || '')}${r.phone ? ' &nbsp; <a href="tel:' + esc(r.phone) + '" dir="ltr">' + esc(r.phone) + '</a>' : ''}${r.code ? ' &nbsp; <span dir="ltr">' + esc(r.code) + '</span>' : ''}</span></div>
     ${pay ? `<div class="hint" style="margin:6px 0 0">${pay}</div>` : ''}
     ${live ? `<div class="ostp${st === 4 ? ' done' : ''}"><span class="bar5">${[0, 1, 2, 3, 4].map(i => `<i${i <= st ? ' class="on"' : ''}></i>`).join('')}</span><span>${esc(STAGES[st])}</span></div>` : ''}
@@ -1948,8 +1952,30 @@ const REM_LOGO = '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي">
 let SC = 'all';   // all | rax (طلبات راكس فقط) | rem (طلبات ريمدي فقط)
 const isRem = r => r.src === 'REMEDY';
 const remComm = r => isRem(r) ? r2(r2(remBase(r)) * REMEDY_RATE) : 0;
-function scLog() {   // سجل بحسب النطاق؛ ربح طلبات ريمدي بعد خصم عمولتها
-  return DATA.log.filter(r => SC === 'all' || (SC === 'rem') === isRem(r)).map(r => isRem(r) ? Object.assign({}, r, { profit: (Number(r.profit) || 0) - remComm(r), comm: remComm(r) }) : r);
+// ===== الطلب المختلط (المالك 12-12، النسخة 201): قطع صفحة ريمدي في قسم ريمدي، وباقي قطع الطلب نفسه في قسم راكس =====
+// العرض فقط: الفاتورة تبقى واحدة كاملة للعميل (PDF) وفي «الكل»؛ القسمان يعرضان جزء كل واحد منهما.
+const remMixed = r => isRem(r) && !r.spc && (r.items || []).some(i => i.rm) && (r.items || []).some(i => !i.rm);
+const remItemsProfit = r => { const e = itemEcon(r); return (r.items || []).reduce((a, i, k) => a + (i.rm ? e[k].p : 0), 0); };
+const remProfit = r => remMixed(r) ? remItemsProfit(r) : Number(r.profit) || 0;   // ربحنا من قطع ريمدي قبل العمولة
+function remPart(r, rem) {   // جزء ريمدي (rem=true) أو جزء راكس من فاتورة مختلطة
+  const its = (r.items || []).filter(i => !!i.rm === rem), rt = r2(remBase(r)), rp = remItemsProfit(r), c = remComm(r);
+  const o = Object.assign({}, r, { items: its, qty: its.reduce((a, i) => a + (i.gift ? 0 : Number(i.q) || 0), 0),
+    desc: its.map(i => withColor(i) + (i.gift ? ' (هدية)' : ' (' + i.q + ')')).join(' ، '), _part: rem ? 'rem' : 'rax' });
+  if (rem) Object.assign(o, { total: rt, profit: r2(rp - c), comm: c });
+  else { Object.assign(o, { total: r2((Number(r.total) || 0) - rt), profit: r2((Number(r.profit) || 0) - rp), comm: 0 }); delete o.src; delete o.rmdTotal; }
+  return o;
+}
+function remDescHtml(r) {   // وصف الفاتورة: شعار ريمدي أمام قطع صفحة ريمدي (داخلي، لا يظهر في PDF العميل)
+  const its = r.items || [];
+  if (!isRem(r) || r.spc || !its.some(i => i.rm)) return esc(r.desc || '');
+  return its.map(i => esc(withColor(i) + (i.gift ? ' (هدية)' : ' (' + i.q + ')')) + (i.rm ? ' ' + REM_LOGO : '')).join(' ، ');
+}
+function scLog() {   // سجل بحسب النطاق؛ ربح طلبات ريمدي بعد خصم عمولتها؛ الطلب المختلط يُقسم بين القسمين
+  return DATA.log.flatMap(r => {
+    if (SC !== 'all' && remMixed(r)) return [remPart(r, SC === 'rem')];
+    if (SC !== 'all' && (SC === 'rem') !== isRem(r)) return [];
+    return [isRem(r) ? Object.assign({}, r, { profit: (Number(r.profit) || 0) - remComm(r), comm: remComm(r) }) : r];
+  });
 }
 function scBar(id) {
   const b = [['all', '🔀 الكل'], ['rax', 'RAX3D فقط'], ['rem', REM_LOGO + ' فقط']];
@@ -3794,7 +3820,7 @@ function dashHtml() {
 }
 function remStatCard() {   // بطاقة «ربح ريمدي»: المبيعات، العمولة، الصافي لنا (كل الفواتير السليمة)
   const rs = DATA.log.filter(r => isLive(r) && isRem(r)); if (!rs.length) return SC === 'rem' ? '<div class="period"><h3>' + REM_LOGO + '</h3><p class="hint" style="margin:0">لا فواتير من باركود ريمدي بعد.</p></div>' : '';
-  const t = DATA.today, m = t.slice(0, 7), sum = (a, f) => a.reduce((x, r) => x + f(r), 0), blk = (n, a) => `<div class="period"><h3>${n}</h3><div class="kv"><div>الفواتير<b>${a.length}</b></div><div>مبيعات ريمدي<b>${fmt(sum(a, r => r2(remBase(r))))}</b></div><div>عمولة ريمدي (25%)<b style="color:#e08a2e">${fmt(sum(a, remComm))}</b></div><div>ربحنا قبل العمولة<b>${fmt(sum(a, r => Number(r.profit) || 0))}</b></div><div>صافي ربحنا بعد العمولة<b style="color:var(--good)">${fmt(sum(a, r => (Number(r.profit) || 0) - remComm(r)))}</b></div></div></div>`;
+  const t = DATA.today, m = t.slice(0, 7), sum = (a, f) => a.reduce((x, r) => x + f(r), 0), blk = (n, a) => `<div class="period"><h3>${n}</h3><div class="kv"><div>الفواتير<b>${a.length}</b></div><div>مبيعات ريمدي<b>${fmt(sum(a, r => r2(remBase(r))))}</b></div><div>عمولة ريمدي (25%)<b style="color:#e08a2e">${fmt(sum(a, remComm))}</b></div><div>ربحنا قبل العمولة<b>${fmt(sum(a, remProfit))}</b></div><div>صافي ربحنا بعد العمولة<b style="color:var(--good)">${fmt(sum(a, r => remProfit(r) - remComm(r)))}</b></div></div></div>`;
   return blk(REM_LOGO + ' ربح — هذا الشهر', rs.filter(r => String(r.date).startsWith(m))) + blk(REM_LOGO + ' ربح — الإجمالي', rs);
 }
 document.addEventListener('click', e => { const b = e.target.closest('#statSc [data-sc]'); if (!b) return; SC = b.dataset.sc; renderStats(); });
@@ -4012,12 +4038,12 @@ let LOG_LIM = 60, LOG_SC = 'all';
 function renderLog() {
   if (!DATA) return;
   const q = $('lq').value.trim().toLowerCase(), all = DATA.log.slice().sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0));
-  const remN = all.filter(isRem).length;
-  $('logSc').innerHTML = [['all', '🔀 راكس + ريمدي مع بعض', all.length], ['rem', '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>', remN], ['rax', 'راكس فقط', all.length - remN]].map(([k, n, c]) => `<button type="button" data-lsc="${k}" class="${LOG_SC === k ? 'save' : 'ghost'}">${n}<b>${c}</b></button>`).join('');
-  const rows = all.filter(r => (LOG_SC === 'all' || (LOG_SC === 'rem') === isRem(r)) && (!q || ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '')).toLowerCase().includes(q)));
+  const remN = all.filter(isRem).length, raxN = all.filter(r => !isRem(r) || remMixed(r)).length;   // 201: الطلب المختلط يُعدّ في القسمين
+  $('logSc').innerHTML = [['all', '🔀 راكس + ريمدي مع بعض', all.length], ['rem', '<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>', remN], ['rax', 'راكس فقط', raxN]].map(([k, n, c]) => `<button type="button" data-lsc="${k}" class="${LOG_SC === k ? 'save' : 'ghost'}">${n}<b>${c}</b></button>`).join('');
+  const rows = all.flatMap(r => LOG_SC !== 'all' && remMixed(r) ? [remPart(r, LOG_SC === 'rem')] : LOG_SC === 'all' || (LOG_SC === 'rem') === isRem(r) ? [r] : []).filter(r => (!q || ((r.client || '') + ' ' + (r.phone || '') + ' ' + r.num + ' ' + (r.desc || '')).toLowerCase().includes(q)));
   const shown = rows.slice(0, LOG_LIM), live = rows.filter(isLive), sale = live.reduce((a, r) => a + (Number(r.total) || 0), 0);
   $('logCount').innerHTML = rows.length ? `${rows.length} فاتورة<span class="adm"> · المبيعات ${fmt(sale)} ريال</span>` : '';
-  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isRem(r) ? ' <span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>' : ''}${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${esc(r.desc || '')}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button></div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
+  $('logList').innerHTML = rows.length ? shown.map(r => `<div class="lg${isLive(r) ? '' : ' x'}"><span><span class="no">ORD-${esc(String(r.num))}</span> &nbsp; <b>${esc(r.client || 'بدون اسم')}</b>${isRem(r) ? ' <span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>' : ''}${r._part ? ' <span class="tag">' + (r._part === 'rem' ? 'قطع ريمدي من طلب مختلط' : 'قطع راكس من طلب مختلط مع ريمدي') + '</span>' : ''}${isLive(r) ? '' : ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">ملغاة</span>'}</span><span class="amt">${fmt(Number(r.total) || 0)} ريال</span><span class="d">${esc(r.date || '')}${r.phone ? ' · ' + esc(r.phone) : ''} · ${r._part ? esc(r.desc || '') : remDescHtml(r)}</span><button class="pdf" data-dl="1" data-num="${esc(rk(r))}">📄 PDF</button></div>`).join('') + (rows.length > shown.length ? `<button type="button" class="ghost" data-lmore="1" style="margin:10px 0">عرض المزيد (${rows.length - shown.length})</button>` : '')
     : '<div class="empty">' + (q ? 'لا توجد فاتورة تطابق البحث' : 'لا توجد فواتير بعد.') + '</div>';
 }
 $('logSc').addEventListener('click', e => { const b = e.target.closest('[data-lsc]'); if (!b) return; LOG_SC = b.dataset.lsc; LOG_LIM = 60; renderLog(); });
