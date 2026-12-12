@@ -796,7 +796,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '201';
+const APP_VERSION = '202';
+const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
@@ -2063,7 +2064,7 @@ function remedyPdf(d, m) {
         [[R - 340, 'اعتماد RAX3D'], [M + 20, 'اعتماد ريمدي']].forEach(([sx, lab]) => { c.beginPath(); c.moveTo(sx, y); c.lineTo(sx + 320, y); c.stroke(); txt(lab, sx + 160, y + 30, { a: 'center', s: 22, c: '#777' }); });
       }
       c.fillStyle = GOLD; c.fillRect(M, H - 110, W - 2 * M, 5);
-      txt('RAX3D × ريمدي — rax3d.com', W / 2, H - 75, { a: 'center', s: 24, w: 700, c: GOLD });
+      txt('RAX3D × ريمدي — rax3d.com — وثيقة العمل الحر \u2066' + FL_NO + '\u2069', W / 2, H - 75, { a: 'center', s: 24, w: 700, c: GOLD });
       txt('صفحة ' + (pg + 1) + ' من ' + pages, W / 2, H - 40, { a: 'center', s: 20, c: '#777' });
       const url = cv.toDataURL('image/jpeg', 0.9), bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       jp.push({ bytes, w: cv.width, h: cv.height, url });
@@ -2203,7 +2204,7 @@ function remAnPdf(rows) {
         [[R - 340, 'توقيع RAX3D'], [M + 20, 'توقيع ريمدي']].forEach(([sx, lab]) => { c.beginPath(); c.moveTo(sx, y); c.lineTo(sx + 320, y); c.stroke(); txt(lab, sx + 160, y + 30, { a: 'center', s: 22, c: '#777' }); });
       }
       c.fillStyle = GOLD; c.fillRect(M, H - 110, W - 2 * M, 5);
-      txt('RAX3D × ريمدي — rax3d.com', W / 2, H - 75, { a: 'center', s: 24, w: 700, c: GOLD });
+      txt('RAX3D × ريمدي — rax3d.com — وثيقة العمل الحر \u2066' + FL_NO + '\u2069', W / 2, H - 75, { a: 'center', s: 24, w: 700, c: GOLD });
       txt('صفحة ' + (pg + 1) + ' من ' + pages, W / 2, H - 40, { a: 'center', s: 20, c: '#777' });
       const url = cv.toDataURL('image/jpeg', 0.9), bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       jp.push({ bytes, w: cv.width, h: cv.height, url });
@@ -2647,7 +2648,7 @@ function drawInvoice(r, logo) {
   txt('شكراً لتعاملكم مع RAX3D', fx, fy + 50, { a: 'center', s: 30, w: 700, c: GOLD });
   txt('WhatsApp: ' + WA_DISP + '   |   Email: rax3d.sa@hotmail.com', fx, fy + 93, { a: 'center', ltr: true, s: 24, w: 700, c: '#222' });
   txt('Instagram: @rax3d.sa   |   TikTok: @rax3d.sa   |   Snapchat: @rax3d.sa', fx, fy + 125, { a: 'center', ltr: true, s: 20, c: '#444' });
-  txt('رقم وثيقة العمل الحر: \u2066FL-255870895\u2069', fx, fy + 160, { a: 'center', s: 23, c: '#444' });
+  txt('رقم وثيقة العمل الحر: \u2066' + FL_NO + '\u2069', fx, fy + 160, { a: 'center', s: 23, c: '#444' });
   c.fillStyle = '#111'; c.fillRect(M, fy + 185, W - 2 * M, 14);
   return cv;
 }
@@ -2708,6 +2709,7 @@ function drawInternal(r, logo) {
   notes.forEach(n => { txt('• ' + n, R, y, { s: 21, c: '#555', max: W - 2 * M }); y += 36; });
   c.fillStyle = GOLD; c.fillRect(M, H - 110, W - 2 * M, 5);
   txt('RAX3D: نسخة داخلية لحساب ريمدي، ليست فاتورة عميل', W / 2, H - 70, { a: 'center', s: 22, w: 700, c: GOLD });
+  txt('رقم وثيقة العمل الحر: \u2066' + FL_NO + '\u2069', W / 2, H - 38, { a: 'center', s: 20, c: '#444' });
   return cv;
 }
 function internalPdf(r) {
@@ -3302,7 +3304,7 @@ function buyPdf(row) {
         box(M + tw - tl, y, tl, rh + 6, '#111'); txt('إجمالي المشتريات', M + tw - tl / 2, y + (rh + 6) / 2, { a: 'center', w: 700, c: GOLDL }); box(M, y, tw - tl, rh + 6, '#111'); txt(money(row.price), M + (tw - tl) / 2, y + (rh + 6) / 2, { a: 'center', w: 700, s: 30, c: GOLDL });
       }
       c.fillStyle = GOLD; c.fillRect(M, H - 110, W - 2 * M, 5);
-      txt('RAX3D — سجل المشتريات الداخلي', W / 2, H - 75, { a: 'center', s: 24, w: 700, c: GOLD });
+      txt('RAX3D — سجل المشتريات الداخلي — وثيقة العمل الحر \u2066' + FL_NO + '\u2069', W / 2, H - 75, { a: 'center', s: 24, w: 700, c: GOLD });
       txt('صفحة ' + (pg + 1) + ' من ' + pages, W / 2, H - 40, { a: 'center', s: 20, c: '#777' });
       const url = cv.toDataURL('image/jpeg', 0.9), bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       jp.push({ bytes, w: cv.width, h: cv.height, url });
