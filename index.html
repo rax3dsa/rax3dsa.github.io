@@ -347,7 +347,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
       <div><label for="client">اسم العميل</label><input id="client" autocomplete="off"></div>
       <div><label for="phone">الجوال</label><input id="phone" inputmode="tel" autocomplete="off" style="direction:ltr;text-align:right"><small id="ptsHint" style="color:var(--gold-t);display:block;margin-top:4px;min-height:1em">⭐ نقاط الولاء تظهر هنا</small></div>
     </div>
-    <div style="margin-bottom:10px"><label for="payM">طريقة الدفع (تظهر في الفاتورة)</label><select id="payM"><option value="">غير محدد</option><option value="bank">تحويل بنكي</option><option value="cod">الدفع عند الاستلام</option><option value="cash">نقدًا (مدفوعة)</option><option value="online">دفع إلكتروني (مدفوعة)</option></select></div>
+    <div style="margin-bottom:10px"><label for="payM">طريقة الدفع (تظهر في الفاتورة)</label><select id="payM"><option value="">غير محدد</option><option value="bank">تحويل بنكي</option><option value="cod">الدفع عند الاستلام</option><option value="cash">نقدًا (مدفوعة)</option><option value="online">دفع إلكتروني (مدفوعة)</option><option value="paid">مدفوعة (تأكيد يدوي)</option></select></div>
     <div id="items"></div>
     <datalist id="catList"></datalist>
     <button class="add" id="addBtn">+ إضافة قطعة</button>
@@ -717,7 +717,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     <div><label for="edClient">اسم العميل</label><input id="edClient" autocomplete="off"></div>
     <div><label for="edPhone">الجوال</label><input id="edPhone" inputmode="tel" autocomplete="off" style="direction:ltr;text-align:right"></div>
   </div>
-  <div style="margin-top:8px"><label for="edPay">طريقة الدفع</label><select id="edPay"><option value="">غير محدد</option><option value="bank">تحويل بنكي</option><option value="cod">الدفع عند الاستلام</option><option value="cash">نقدًا (مدفوعة)</option><option value="online">دفع إلكتروني (مدفوعة)</option></select></div>
+  <div style="margin-top:8px"><label for="edPay">طريقة الدفع</label><select id="edPay"><option value="">غير محدد</option><option value="bank">تحويل بنكي</option><option value="cod">الدفع عند الاستلام</option><option value="cash">نقدًا (مدفوعة)</option><option value="online">دفع إلكتروني (مدفوعة)</option><option value="paid">مدفوعة (تأكيد يدوي)</option></select></div>
   <div id="edItems"></div>
   <button type="button" class="ghost" id="edAdd" style="margin-top:10px">＋ إضافة قطعة</button>
   <button type="button" class="ghost" id="edGift" style="margin-top:8px">🎁 إضافة هدية (اسم فقط)</button>
@@ -796,7 +796,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
 <script>
-const APP_VERSION = '202';
+const APP_VERSION = '203';
 const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
@@ -963,12 +963,12 @@ function toggleAddon(it, name) {
   if (k >= 0) { on.splice(k, 1); it.acc = Math.max(0, Math.round((cur - a[1]) * 100) / 100); } else { on.push(name); it.acc = Math.round((cur + a[1]) * 100) / 100; }
   it.an = on.join(' + '); if (!(+it.acc > 0)) it.acc = '';
 }
-const PAYS = ['bank', 'cod', 'cash', 'online'];
+const PAYS = ['bank', 'cod', 'cash', 'online', 'paid'];
 // طريقة الدفع على الفاتورة: المحددة يدويًا، وإلا من نوع الطلب (طلب المتجر: دفع عند الاستلام أو إلكتروني)
 function payInfo(r) {
   const k = r.pay || (r.cod ? 'cod' : r.online ? 'online' : ''); if (!k) return null; const total = Math.round((+r.total || 0) * 100) / 100;
   return { bank: { t: 'طريقة الدفع: تحويل بنكي', s: 'بعد التحويل أرسل صورة الإيصال لتأكيد الطلب' }, cod: { t: 'طريقة الدفع: الدفع عند الاستلام', s: 'المطلوب دفعه عند الاستلام: ' + total + ' ر.س' },
-           cash: { t: 'طريقة الدفع: نقدًا ✓ مدفوعة', s: '' }, online: { t: 'طريقة الدفع: دفع إلكتروني ✓ مدفوعة', s: '' } }[k];
+           cash: { t: 'طريقة الدفع: نقدًا ✓ مدفوعة', s: '' }, online: { t: 'طريقة الدفع: دفع إلكتروني ✓ مدفوعة', s: '' }, paid: { t: 'طريقة الدفع: ✓ مدفوعة', s: '' } }[k];
 }
 const DEP_PCT = 25;
 const depositFor = (items, total) => { const its = (items || []).filter(i => i && !i.gift && +i.q > 0); return its.some(isBulk) && total > 0 ? Math.ceil(total * DEP_PCT / 100 - 1e-9) : 0; };
@@ -1888,7 +1888,7 @@ async function ordLoad() {
     document.getElementById('ordSync').textContent = 'آخر تحديث ' + nowStr(); return true;
   } catch (e) { document.getElementById('ordSync').textContent = 'تعذّر جلب الطلبات: ' + ((e && e.message) || e); return false; }
 }
-const ordPay = r => r.cod ? '💵 دفع عند الاستلام' : '💳 دفع إلكتروني';
+const ordPay = r => r.cod ? '💵 دفع عند الاستلام' : r.pay === 'paid' ? '✅ مدفوع (تأكيد يدوي)' : '💳 دفع إلكتروني';
 const ordMode = r => r.pickupAt === 'ريمدي' ? '🏪 استلام من فرع ريمدي (بدون توصيل)' : r.pickupAt === 'ريمدي (جزئي)' ? '🏪 قطع ريمدي من فرعه + ' + (r.mode === 'delivery' ? '🚚 توصيل لبقية القطع' : '🤝 استلام بقية القطع') : r.mode === 'delivery' || (r.mode == null && !r.cod && Number(r.ship) > 0) ? '🚚 توصيل' : '🤝 استلام مباشر';
 const clampSt = v => Math.max(0, Math.min(4, Math.floor(+v) || 0));
 const ORD_LOC = {};   // مرحلة غيّرتها الآن: تبقى دقيقتين حتى لا تعيدها قراءة الملف المشترك القديمة قبل ما تنكتب
@@ -2656,7 +2656,7 @@ function drawInvoice(r, logo) {
 // عمولة ريمدي 25% من سعر قطع صفحة ريمدي بعد الخصم، ولا يتحمل عمولة ميسر. عمولة ميسر (من الإعدادات) على كامل المدفوع وتتحملها راكس.
 function remSplitOf(r) {
   const BS = Object.assign({}, DEF_SETTINGS, (typeof DATA !== 'undefined' && DATA && DATA.settings) || {}), shp = Math.max(0, Number(r.ship) || 0);
-  const rem = r2(remBase(r)), rax = r2((Number(r.total) || 0) - rem), paid = r2((Number(r.total) || 0) + shp), gw = !!r.online && !r.cod;
+  const rem = r2(remBase(r)), rax = r2((Number(r.total) || 0) - rem), paid = r2((Number(r.total) || 0) + shp), gw = !!r.online && !r.cod && r.pay !== 'paid';
   const fee = gw ? r2(paid * (Number(BS.payFee) || 0) / 100 + (Number(BS.payFix) || 0)) : 0, com = remComm(r);
   return { rem, rax, shp, paid, gw, fee, com, ours: r2(paid - fee - com), pct: Number(BS.payFee) || 0, fix: Number(BS.payFix) || 0 };
 }
@@ -3170,10 +3170,10 @@ $('cuImg').onchange = async e => {
   if (!f) return;
   try { cuImgData = await cuShrink(f); $('cuImgN').textContent = '✔ ' + Math.round(cuImgData.length / 1024) + ' ك.ب'; } catch (er) { cuMsg('تعذّر قراءة الصورة', true); }
 };
-const cuStat = s => s === 'paid' ? '✅ مدفوع' : s === 'cod' ? '🚚 دفع عند الاستلام' : s === 'gone' ? '🗑 ملغي' : '⏳ بانتظار العميل';
+const cuStat = (s, man) => s === 'paid' ? (man ? '✅ مدفوع (تأكيد يدوي)' : '✅ مدفوع') : s === 'cod' ? '🚚 دفع عند الاستلام' : s === 'gone' ? '🗑 ملغي' : '⏳ بانتظار العميل';
 function cuRender() {
   const l = cuLoad();
-  $('cuList').innerHTML = l.length ? l.map(r => `<div class="hint" style="border:1px solid var(--ghost-b,#7a7466);border-radius:12px;padding:10px;margin-bottom:8px;line-height:1.8"><b>${esc(r.name || 'بدون اسم')}</b>${r.phone ? ' <span dir="ltr">' + esc(r.phone) + '</span>' : ''} · ${r.price} ريال${r.rem ? ' · 🤝 ريمدي' : ''} · ${cuStat(r.status)}${r.num ? ' · ORD-' + r.num : ''}<br>${esc(String(r.desc || '').slice(0, 80))}<br><button class="ghost" style="margin:6px 4px 0 0;width:auto;padding:8px 12px" data-cu="cp" data-id="${r.id}">نسخ الرابط</button>${r.status === 'open' || !r.status ? `<button class="ghost" style="margin:6px 0 0;width:auto;padding:8px 12px" data-cu="del" data-id="${r.id}">إلغاء الرابط</button>` : ''}</div>`).join('') : '<p class="hint">لا توجد طلبات خاصة بعد.</p>';
+  $('cuList').innerHTML = l.length ? l.map(r => `<div class="hint" style="border:1px solid var(--ghost-b,#7a7466);border-radius:12px;padding:10px;margin-bottom:8px;line-height:1.8"><b>${esc(r.name || 'بدون اسم')}</b>${r.phone ? ' <span dir="ltr">' + esc(r.phone) + '</span>' : ''} · ${r.price} ريال${r.rem ? ' · 🤝 ريمدي' : ''} · ${cuStat(r.status, r.manual)}${r.num ? ' · ORD-' + r.num : ''}<br>${esc(String(r.desc || '').slice(0, 80))}<br><button class="ghost" style="margin:6px 4px 0 0;width:auto;padding:8px 12px" data-cu="cp" data-id="${r.id}">نسخ الرابط</button>${r.status === 'open' || !r.status ? `<button class="ghost" style="margin:6px 4px 0 0;width:auto;padding:8px 12px" data-cu="paid" data-id="${r.id}">✅ تم الدفع</button><button class="ghost" style="margin:6px 4px 0 0;width:auto;padding:8px 12px" data-cu="del" data-id="${r.id}">إلغاء الرابط</button>` : ''}<button class="ghost" style="margin:6px 0 0;width:auto;padding:8px 12px;color:var(--bad)" data-cu="rm" data-id="${r.id}">🗑 حذف</button></div>`).join('') : '<p class="hint">لا توجد طلبات خاصة بعد.</p>';
 }
 const cuShare = r => `طلبك الخاص من RAX3D\n${r.desc}\nالمبلغ: ${r.price} ريال\nللدفع افتح الرابط:\n${CU_SITE}${r.id}`;
 $('cuPhone').oninput = () => { const l = normPhone($('cuPhone').value).length >= 10 ? loyalty($('cuPhone').value) : null; $('cuPts').textContent = l ? (l.balance ? '⭐ رصيد العميل: ' + l.balance + ' نقطة' : '⭐ عميل جديد، تبدأ نقاطه بعد هذا الطلب') : ''; };
@@ -3209,6 +3209,9 @@ $('cuRefresh').onclick = async () => {
 $('cuList').onclick = async e => {
   const b = e.target.closest('[data-cu]'); if (!b) return; const l = cuLoad(), r = l.find(x => x.id === b.dataset.id); if (!r) return;
   if (b.dataset.cu === 'cp') { navigator.clipboard.writeText(cuShare(r)).then(() => toast('تم النسخ ✔'), () => toast('تعذّر النسخ')); return; }
+  if (b.dataset.cu === 'paid') { b.disabled = true; try { await cuMarkPaid(r); } finally { b.disabled = false; } return; }
+  if (b.dataset.cu === 'rm') { await cuRemove(r); return; }
+  if (b.dataset.cu !== 'del') return;
   if (!confirm('إلغاء هذا الرابط؟ العميل ما راح يقدر يدفع به.')) return;
   const sync = getSync(); if (!sync) return;
   try { const f = await ghFile(sync, 'custom/' + r.id + '.json'); if (f && f.data.status && f.data.status !== 'open') { cuMsg('الرابط انستخدم قبل شوي: حدّث الحالة', true); return; } await ghDel(sync, 'custom/' + r.id + '.json', 'إلغاء طلب خاص ' + r.id.slice(0, 5)); r.status = 'gone'; cuSave(l); cuRender(); cuMsg('تم إلغاء الرابط ✔'); } catch (er) { cuMsg('تعذّر الإلغاء: ' + (er.message || er), true); }
@@ -4176,7 +4179,7 @@ function buildMonthStatsXlsx(ym) {   // إحصائيات شهر معيّن: كل
 }
 
 // v117: «تحليل الوضع الكامل» — ملف HTML واحد (رسوم + جداول + تحليلات) لفترة من/إلى، يُفتح بالمتصفح ويُطبع PDF
-const PAY_LBL = { bank: 'تحويل بنكي', cod: 'الدفع عند الاستلام', cash: 'نقدًا', online: 'دفع إلكتروني' };
+const PAY_LBL = { bank: 'تحويل بنكي', cod: 'الدفع عند الاستلام', cash: 'نقدًا', online: 'دفع إلكتروني', paid: 'مدفوعة (تأكيد يدوي)' };
 function repChartSvg(labels, a, b, c) {
   const W = 680, H = 250, top = 24, base = 210, n = labels.length, slot = (W - 30) / n, bw = Math.max(3, Math.min(20, slot / 3 - 1.5));
   const max = Math.max(1, ...a, ...b.map((v, i) => v + (c[i] || 0)), ...c), hgt = v => Math.max(0, v) / max * (base - top), showV = n <= 12;
@@ -5265,6 +5268,47 @@ try {
 } catch (e) {}
 // v103: طلب المالك — إزالة الطلب ORD-9 من قائمة «طلباتي الخاصة» فقط (مرة وحدة). الفاتورة بالسجل والرابط في GitHub ما يتأثران.
 try { if (!localStorage.getItem('rax3d_v103_cu9')) { const l = cuLoad(), k = l.filter(x => Number(x.num) !== 9); if (k.length !== l.length) cuSave(k); localStorage.setItem('rax3d_v103_cu9', '1'); } } catch (e) {}
+// v203 (طلب المالك 12-13): «✅ تم الدفع» للطلب الخاص اللي دفعه العميل خارج الرابط (تحويل أو كاش): بعد التأكيد ينقفل الرابط وتنعمل فاتورة برقم جديد في «الطلبات» مثل فواتير المتجر (نفس شكل فاتورة الـworker)
+async function cuMarkPaid(r) {
+  const sync = getSync(); if (!sync) { cuMsg('اربط التطبيق بالمزامنة أولاً', true); return; }
+  if (!confirm('تأكيد إن ' + (r.name || 'العميل') + ' دفع ' + r.price + ' ريال؟\n\nبعد الموافقة ينقفل رابط الدفع، وتنتقل الفاتورة إلى «الطلبات» برقم جديد مثل الفواتير العادية.')) return;
+  cuMsg('جاري تسجيل الدفع…');
+  const path = 'custom/' + r.id + '.json'; let c = null, used = null, num = null;
+  try {   // 1) قفل الرابط أولاً: لو العميل يدفع من الموقع بنفس اللحظة يفوز الأسبق، وما تنعمل فاتورتين
+    await updateJson(sync, path, null, d => { c = null; used = null; if (!d) { used = { status: 'gone' }; return undefined; } if ((d.status || 'open') !== 'open') { used = d; return undefined; } c = d; return Object.assign({}, d, { status: 'paid', manual: 1, doneAt: new Date().toISOString() }); }, 'طلب خاص ' + r.id.slice(0, 5) + ' ← مدفوع (تأكيد يدوي)');
+  } catch (e) { cuMsg('تعذّر تسجيل الدفع: ' + (e.message || e), true); return; }
+  const l = cuLoad(), x = l.find(y => y.id === r.id);
+  if (used) { if (x) { x.status = used.status || 'gone'; if (used.num) x.num = used.num; cuSave(l); cuRender(); } cuMsg(used.status === 'gone' ? 'الرابط ملغي، ما ينفع تأكيد دفعه' : 'الرابط انستخدم قبل شوي' + (used.num ? ' (ORD-' + used.num + ')' : '') + '، ما انعملت فاتورة ثانية', true); return; }
+  try {
+    const price = Math.round(+c.price), name = String(c.name || r.name || '').slice(0, 60), phone = String(c.phone || r.phone || ''), d0 = String(c.desc || '').slice(0, 120);
+    if (!(price >= 1 && price <= 50000)) throw new Error('سعر الطلب غير صحيح');
+    num = await reserveNumber(sync, loadDb().nextNum);
+    const rec = { num, date: todayStr(), online: true, pay: 'paid', payId: 'man_custom_' + r.id, ...(c.rem === 1 ? { src: 'REMEDY', spc: 1 } : {}), mode: 'pickup', ship: 0, client: name, phone, code: 'CU-' + r.id.slice(0, 5).toUpperCase(),
+      desc: 'طلب خاص: ' + d0, qty: 1, disc: 0, total: price, profit: 0, sugg: 0, sub: price,
+      items: [{ desc: 'طلب خاص: ' + d0, color: '', q: 1, unit: price, line: price, cost: 0, w: 0, h: 0, m: 0, sec: 0, type: 'واحدة', auto: false, dp: 0 }] };
+    await updateJson(sync, 'partner_log.json', [], arr => { arr = Array.isArray(arr) ? arr : []; if (arr.some(y => y && Number(y.num) === num)) return undefined; arr.push(rec); return arr; }, 'فاتورة طلب خاص مدفوع (تأكيد يدوي) ORD-' + num);
+    await ghPut(sync, 'online/ORD-' + num + '.json', { num, manual: true, custom: r.id, mode: 'pickup', ship: 0, total: price, customer: { name, phone }, desc: c.desc, at: new Date().toISOString() }, 'طلب خاص مدفوع (تأكيد يدوي) ORD-' + num).catch(() => {});
+    await updateJson(sync, path, null, d => d ? Object.assign({}, d, { num, mode: 'pickup', customer: { name, phone } }) : undefined, 'رقم الطلب الخاص ORD-' + num).catch(() => {});
+    if (x) { x.status = 'paid'; x.manual = 1; x.num = num; cuSave(l); }
+    cuRender(); cuMsg('✔ انتقلت الفاتورة إلى «الطلبات» برقم ORD-' + num); toast('✅ ORD-' + num + ' في الطلبات');
+    try { ordLoad().then(ordRender); } catch (e) {}
+  } catch (e) {   // ما اكتملت: نرجّع الرابط مفتوح، ونرجّع الرقم لو هو آخر رقم محجوز
+    try { await updateJson(sync, path, null, d => d && d.manual && !d.num ? (({ manual, doneAt, ...o }) => Object.assign(o, { status: 'open' }))(d) : undefined, 'تراجع: طلب خاص ' + r.id.slice(0, 5) + ' يرجع مفتوح'); } catch (e2) {}
+    if (num) { try { const k = await readCounter(sync); if (k.next === num + 1) await setCounter(sync, num); } catch (e3) {} }
+    cuMsg('تعذّر تسجيل الدفع، ما تغيّر شيء: ' + (e.message || e), true);
+  }
+}
+// v203: «🗑 حذف» يشيل الطلب من قائمة «طلباتي الخاصة». لو الرابط مفتوح يتلغى أولاً عشان العميل ما يدفع به؛ الفواتير اللي انعملت تبقى في السجل والطلبات
+async function cuRemove(r) {
+  const open = !r.status || r.status === 'open';
+  if (!confirm('حذف طلب ' + (r.name || 'بدون اسم') + ' من القائمة؟' + (open ? '\n\nالرابط بينلغى، والعميل ما راح يقدر يدفع به.' : r.num ? '\n\nالفاتورة ORD-' + r.num + ' تبقى في السجل والطلبات.' : ''))) return;
+  if (open) {
+    const sync = getSync(); if (!sync) { cuMsg('اربط التطبيق بالمزامنة أولاً', true); return; }
+    try { const f = await ghFile(sync, 'custom/' + r.id + '.json'); if (f && f.data.status && f.data.status !== 'open') { cuMsg('الرابط انستخدم قبل شوي: حدّث الحالة قبل الحذف', true); return; } await ghDel(sync, 'custom/' + r.id + '.json', 'حذف طلب خاص ' + r.id.slice(0, 5)); }
+    catch (e) { cuMsg('تعذّر الحذف: ' + (e.message || e), true); return; }
+  }
+  cuSave(cuLoad().filter(y => y.id !== r.id)); cuRender(); cuMsg('تم الحذف ✔');
+}
 // v102: رجوع لسلوك v100 + استعادة مرة وحدة لأي طلب خاص انحذف بالخطأ في v101 (الفواتير بختم «محذوف» ترجع حيّة، وقائمة الطلبات الخاصة تُستعاد من GitHub)
 try {
   if (!localStorage.getItem('rax3d_v102_restore')) {
