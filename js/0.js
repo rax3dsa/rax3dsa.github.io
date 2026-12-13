@@ -1,0 +1,1 @@
+/* ارفض التشغيل داخل إطار موقع آخر (clickjacking): GitHub Pages ما يسمح بترويسة تمنع التأطير */if(window.top!==window.self){try{window.top.location=window.location.href}catch(_){document.documentElement.style.display="none"}}
