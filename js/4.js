@@ -631,7 +631,28 @@ function buyRender() {
   $('buySync').textContent = sy ? (BUY_OK ? '🔗 مربوطة بالمستودع المشترك' : '⏳ جارٍ الاتصال بالمستودع…') : 'محفوظة على هذا الجوال فقط';
   const cl = BUY_ICON;
   $('buyList').innerHTML = `<div class="period"><h3>إجمالي المشتريات</h3><div class="kv"><div>هذا الشهر<b>${fmt(mo)}</b></div><div>الكل<b>${fmt(all)}</b></div><div>عدد الفواتير<b>${rows.length}</b></div></div></div>` +
-    (rows.length ? '<div class="period"><h3>آخر المشتريات</h3>' + rows.slice(0, 60).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px"><span style="flex:1;line-height:1.6">${cl[r.cat] || '🧾'} ${esc(r.desc || '—')}<br>${r.lines && r.lines.length && r.rcv === 0 ? `<button type="button" class="ghost" data-brc="${esc(r.id)}" style="margin:4px 0;width:auto;padding:6px 10px;font-size:13px">🚀 نشر (أضفها للجرد والموقع)</button><br><small style="color:var(--gold-t)">⏳ لم تُنشر: لم تدخل الجرد ولا الموقع بعد</small><br>` : r.lines && r.lines.length ? `<button type="button" class="ghost" data-bru="${esc(r.id)}" style="margin:4px 0;width:auto;padding:6px 10px;font-size:13px">↩️ إلغاء النشر (يرجّع الجرد والموقع كما كانا)</button><br><small style="color:var(--good)">✅ منشورة في الجرد والموقع</small><br>` : ''}<small style="color:var(--mute)">${esc(r.date)}${r.no ? ' · ' + esc(r.no) : ''}${r.ship || r.tax || r.disc ? ' · شحن ' + fmt(r.ship || 0) + ' + ضريبة ' + fmt(r.tax || 0) + (r.disc ? ' − خصم ' + fmt(r.disc) : '') : ''}</small></span><b style="direction:ltr">${fmt(r.price)}</b><button type="button" class="ghost" data-be="${esc(r.id)}" style="margin:0;width:auto;padding:6px 10px" aria-label="تعديل الشحن والضريبة">🚚</button>${r.lines && r.lines.length ? `<button type="button" class="ghost" data-bp="${esc(r.id)}" style="margin:0;width:auto;padding:6px 10px" aria-label="PDF">📄</button>` : ''}<button type="button" class="ghost" data-bd="${esc(r.id)}" style="margin:0;width:auto;padding:6px 10px" aria-label="حذف">✕</button></div>`).join('') + '</div>' : '<p class="hint">لا توجد مشتريات بعد.</p>');
+    (rows.length ? '<div class="period"><h3>آخر المشتريات</h3>' + rows.slice(0, 60).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px"><span style="flex:1;line-height:1.6">${cl[r.cat] || '🧾'} ${esc(r.desc || '—')}<br>${buyCanConvert(r) ? `<button type="button" class="ghost" data-bcv="${esc(r.id)}" style="margin:4px 0;width:auto;padding:6px 10px;font-size:13px">🚀 نشر (أضفها للجرد والموقع)</button><br><small style="color:var(--gold-t)">⏳ لم تُنشر: لم تدخل الجرد ولا الموقع بعد</small><br>` : r.lines && r.lines.length && r.rcv === 0 ? `<button type="button" class="ghost" data-brc="${esc(r.id)}" style="margin:4px 0;width:auto;padding:6px 10px;font-size:13px">🚀 نشر (أضفها للجرد والموقع)</button><br><small style="color:var(--gold-t)">⏳ لم تُنشر: لم تدخل الجرد ولا الموقع بعد</small><br>` : r.lines && r.lines.length ? `<button type="button" class="ghost" data-bru="${esc(r.id)}" style="margin:4px 0;width:auto;padding:6px 10px;font-size:13px">↩️ إلغاء النشر (يرجّع الجرد والموقع كما كانا)</button><br><small style="color:var(--good)">✅ منشورة في الجرد والموقع</small><br>` : ''}<small style="color:var(--mute)">${esc(r.date)}${r.no ? ' · ' + esc(r.no) : ''}${r.ship || r.tax || r.disc ? ' · شحن ' + fmt(r.ship || 0) + ' + ضريبة ' + fmt(r.tax || 0) + (r.disc ? ' − خصم ' + fmt(r.disc) : '') : ''}</small></span><b style="direction:ltr">${fmt(r.price)}</b><button type="button" class="ghost" data-be="${esc(r.id)}" style="margin:0;width:auto;padding:6px 10px" aria-label="تعديل الشحن والضريبة">🚚</button>${r.lines && r.lines.length ? `<button type="button" class="ghost" data-bp="${esc(r.id)}" style="margin:0;width:auto;padding:6px 10px" aria-label="PDF">📄</button>` : ''}<button type="button" class="ghost" data-bd="${esc(r.id)}" style="margin:0;width:auto;padding:6px 10px" aria-label="حذف">✕</button></div>`).join('') + '</div>' : '<p class="hint">لا توجد مشتريات بعد.</p>');
+}
+/* v209: فاتورة «حفظ فاتورة المشتريات» المفردة لصنف من أصناف الجرد تصير فاتورة بسطر واحد (مثل فواتير قائمة الشراء):
+   تأخذ الكمية من سطر قائمة الشراء المطابق إن وُجد، ويُحذف ذلك السطر وتُلغى «🛒 اشترِ»، ولا تدخل الجرد إلا بزر «نشر» */
+function buyLinkSingle(r) {
+  if (!STK) { try { stkLoadLocal(); } catch (e) {} }
+  const cat = r.cat, desc = r.desc; let src = '';
+  if (cat === 'fil') { const m = /^فلمنت (.+?) — (.+)$/.exec(desc); if (m && STK && stkRow(STK, m[1], m[2])) src = m[1] + '|' + m[2]; else if (!m) return null; }
+  else { const lab = (BUY_CATS.find(c => c[0] === cat) || [])[1]; if (!lab || !STK || !stkTy(STK, lab)) return null; if (stkRow(STK, lab, desc)) src = lab + '|' + desc; }
+  const it = slLoad().items.find(x => !x.inv && ((src && x.src === src) || x.name === desc)), q = it ? slQtyN(it) : 1;
+  return { lines: [{ n: desc, q: q, p: r.price, c: cat, s: src || (it && it.src) || undefined }], sl: it ? it.id : '', src: src || (it && it.src) || '', q: q };
+}
+function buySlClear(lk) {   // سطر قائمة الشراء المطابق اشتُري: يُحذف، و«🛒 اشترِ» في الجرد تُلغى (الكمية تُضاف عند «نشر» فقط)
+  if (lk.sl) slApply(d => { d.items = d.items.filter(y => y.id !== lk.sl); }, 'قائمة الشراء: اشتُري بفاتورة مفردة', true);
+  if (lk.src) slStockApply([{ src: lk.src, n: lk.q }], false);
+}
+const buyCanConvert = r => !(r.lines && r.lines.length) && r.rcv === undefined && r.cat !== 'other' && !!buyLinkSingle(r);   // فاتورة مفردة قديمة (قبل v209) لصنف من الجرد
+function buyConvertSingle(r) {   // تحويلها مرة واحدة ثم النشر العادي (معاينة العدد قبل ← بعد، وإلغاء النشر يرجّعه)؛ rcv يمنع إضافتها مرتين
+  const lk = buyLinkSingle(r); if (!lk) { toast('هذا الصنف غير موجود في الجرد'); return; }
+  const no = r.no || buyNextNo();
+  buyApply(d => { const x = d.rows.find(y => y.id === r.id); if (x && !(x.lines && x.lines.length) && x.rcv === undefined) Object.assign(x, { no: x.no || no, rcv: 0, lines: lk.lines }); }, 'مشتريات: ربط ' + no + ' بالجرد').then(() => buySlClear(lk));
+  const nr = buyRows().find(y => y.id === r.id); if (nr && nr.rcv === 0) buyReceive(nr, true);
 }
 function buyInit() {
   $('buyDate').value = todayStr();
@@ -641,12 +662,15 @@ function buyInit() {
     m.style.color = 'var(--bad)';
     if (!desc) { m.textContent = 'اكتب وصف القطعة أو اختر الصنف'; return; }
     if (!(price > 0)) { m.textContent = 'اكتب السعر'; return; }
-    const row = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: date, cat: $('buyCat').value, desc: desc, price: price };
-    m.textContent = ''; $('buyPrice').value = ''; if ($('buyCat').value === 'other') $('buyDesc').value = '';
-    buyApply(d => { if (!d.rows.some(x => x.id === row.id)) d.rows.unshift(row); }, 'مشتريات داخلية: ' + desc.slice(0, 40));
-    toast('✔ أُضيفت فاتورة مشتريات: ' + fmt(price) + ' ريال');
+    const cat = $('buyCat').value, row = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: date, cat: cat, desc: desc, price: price };
+    const lk = cat !== 'other' ? buyLinkSingle(row) : null;   // v209: صنف من أصناف الجرد → فاتورة بسطر وزر «نشر» مثل فواتير قائمة الشراء
+    if (lk) Object.assign(row, { no: buyNextNo(), rcv: 0, lines: lk.lines });
+    m.textContent = ''; $('buyPrice').value = ''; if (cat === 'other') $('buyDesc').value = '';
+    buyApply(d => { if (!d.rows.some(x => x.id === row.id)) d.rows.unshift(row); }, 'مشتريات داخلية: ' + (row.no ? row.no + ' ' : '') + desc.slice(0, 40)).then(() => lk && buySlClear(lk));
+    toast('✔ أُضيفت فاتورة مشتريات ' + (row.no ? row.no + ': ' : ': ') + fmt(price) + ' ريال' + (lk ? ' · اضغط «🚀 نشر» لتدخل الجرد' : ''));
   };
   $('buyList').addEventListener('click', e => {
+    const bcv = e.target.closest('[data-bcv]'); if (bcv) { const r = buyRows().find(x => x.id === bcv.dataset.bcv); if (r) buyConvertSingle(r); return; }
     const brc = e.target.closest('[data-brc]'), bru = e.target.closest('[data-bru]');
     if (brc || bru) { const r = buyRows().find(x => x.id === (brc || bru).dataset[brc ? 'brc' : 'bru']); if (r) buyReceive(r, !!brc); return; }
     const be = e.target.closest('[data-be]'); if (be) { const r = buyRows().find(x => x.id === be.dataset.be); if (r) buyExtraSheet(r); return; }
