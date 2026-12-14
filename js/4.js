@@ -1560,7 +1560,7 @@ $('setSave').onclick = () => {
 };
 $('backupBtn').onclick = () => {
   // v47: النسخة بدون أي أسرار (الرموز، محاولات الدخول، رمز الاسترجاع، الإعدادات المشتركة فيها هاش رمز مدخل البيانات). التوكن أصلاً منفصل.
-  const raw = JSON.stringify(backupCopy(loadDb()));
+  const raw = JSON.stringify(Object.assign(backupCopy(loadDb()), { _keys: bkKeys() }));   // v208: مع الجرد والمشتريات وريمدي وباقي البيانات
   deliverFile(new Blob([raw], { type: 'application/json' }), 'نسخة RAX3D ' + todayStr() + '.json')
     .catch(e => alert('تعذّر الحفظ: ' + ((e && e.message) || e)));
 };
@@ -1569,14 +1569,14 @@ $('restoreBtn').onclick = () => $('restoreIn').click();
 $('restoreIn').onchange = () => {
   const f = $('restoreIn').files[0]; if (!f) return; const msg = $('restoreMsg');
   f.text().then(t => {
-    const d = JSON.parse(t);
+    let d = JSON.parse(t); if (d && d.db && d.keys) d = Object.assign({}, d.db, { _keys: d.keys });   // v208: يقبل ملف full.json السحابي كمان
     if (!d || !Array.isArray(d.log) || !d.settings) throw new Error('هذا ليس ملف نسخة RAX3D');
     const cur = loadDb();   // v66: نقرأ بيانات هذا الجوال قبل أي كتابة. كان الملف يُكتب أولًا فتضيع رموز الدخول وينقفل الجوال
     if (cur.role && d.role && d.role !== cur.role) throw new Error('هذي نسخة ' + (d.role === 'admin' ? 'الدعم الفني' : 'مدخل البيانات') + ' وما تنفع على هذا الجوال');
     if (!confirm('بيتم استبدال كل بيانات هذا الجوال بـ ' + d.log.length + ' فاتورة من الملف. متأكد؟')) return;
-    ['pins', 'role', 'shared', 'fails', 'recMail', 'recMail0', 'pinNotice', 'recHash'].forEach(k => { if (d[k] === undefined || d[k] === null) d[k] = cur[k]; });   // نسخة v47 ما فيها رموز: نخلي رموز هذا الجوال
-    if (!d.role && d.pins && (d.pins.admin || d.pins.adminH)) d.role = 'admin';
-    localStorage.setItem(DB_KEY, JSON.stringify(d)); if (d.pins && d.pins.admin) savePin(d.pins.admin);
+    const keys = d._keys || null; d = bkRestore(d, keys);   // v208: نفس الاسترجاع السحابي (يخلي رموز هذا الجوال، ويرجّع الجرد وريمدي لو موجودة بالملف)
+    if (!d.role && d.pins && (d.pins.admin || d.pins.adminH)) { d.role = 'admin'; localStorage.setItem(DB_KEY, JSON.stringify(d)); }
+    if (d.pins && d.pins.admin) savePin(d.pins.admin); cloudBackupSoon();
     msg.style.color = 'var(--good)'; msg.textContent = (d.pins && (d.pins.admin || d.pins.adminH || d.pins.partnerSH)) ? 'تم الاسترجاع ✔' : 'تم الاسترجاع ✔ — هذا الجوال بلا رمز دخول: اضغط «نسيت الرمز» لتعيين رمز جديد';
     migratePins().catch(() => {}).then(() => load());
   }).catch(e => { msg.style.color = 'var(--bad)'; msg.textContent = 'تعذّر الاسترجاع: ' + ((e && e.message) || e); })
@@ -1826,6 +1826,7 @@ function load() {
       if (d.pinNotice || cy.pinNotice) showOk('تم تعديل الرقم السري بنجاح', 'من الحين تدخل بالرقم الجديد');
       if ($('recMail') && !$('recMail').value) $('recMail').value = d.recMail || '';
       if (LINK.order || LINK.piece) setTimeout(handleLinks, 300);
+      setTimeout(() => { try { offerCloudRestore(); } catch (e) {} }, 1500);   // v208: جوال فاضي والنسخة السحابية فيها فواتير ← يعرض إرجاعها
     })
     .withFailureHandler(err => {
       if (pinError(err)) { if ($('boot')) $('boot').textContent = ''; return; }

@@ -1,4 +1,4 @@
-const APP_VERSION = '207';   // v207: أيقونة برنامج الفواتير الخاصة (إيصال RAX3D) مختلفة عن أيقونة المتجر
+const APP_VERSION = '208';   // v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
 const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
@@ -1983,13 +1983,64 @@ function invoicePdf(r, stamp) {
 var bkTimer = null, bkLast = '', bkBusy = false;
 function cloudBackupSoon() { clearTimeout(bkTimer); bkTimer = setTimeout(cloudBackup, 5000); }
 function cloudInd(ok) { const el = document.getElementById('cloudInd'); if (!el) return; el.hidden = false; el.textContent = ok ? '☁️✔' : '☁️⚠'; el.title = ok ? 'آخر نسخة سحابية ' + nowStr() : 'ما انحفظت النسخة السحابية — بنحاول بعدين'; }
+// ===== v208: نسخة سحابية كاملة لكل بيانات البرنامج: backups/<الحساب>/full.json =====
+// السجل + الجرد + المشتريات + قائمة الشراء + الطلبات الخاصة + ريمدي (الملحق وعلامات السداد) + باقي الإعدادات المحلية. بدون أي أسرار.
+// حماية: جوال فاضي (أو فيه أقل من نص الفواتير) ما يكتب فوق النسخة السحابية، ويعرض الاسترجاع بدالها. كل نسخة قديمة تبقى في سجل المستودع.
+const BK_SKIP = /^(rax3d_db|rax3d_sync|rax3d_pin|rax3d_pin_mem|rax3d_outbox|rax3d_pv)$/;
+const bkKeyOk = k => !!k && (/^rax3d_/.test(k) || k === 'rax_theme') && !BK_SKIP.test(k);
+function bkKeys() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (bkKeyOk(k)) o[k] = localStorage.getItem(k); } } catch (e) {} return o; }
+const bkShrunk = (cloudN, localN) => cloudN > 0 && (localN === 0 || (cloudN >= 6 && localN < cloudN / 2));
+const bkCount = d => (d && Array.isArray(d.log)) ? d.log.length : (d && d.db && Array.isArray(d.db.log) ? d.db.log.length : 0);
 async function cloudBackup() {
   const sync = getSync(), db = loadDb(); if (!sync || !db.role) return;
   if (bkBusy) { cloudBackupSoon(); return; }
   const data = { v: 1, app: APP_VERSION, role: db.role, nextNum: db.nextNum, settings: db.settings, catalog: db.catalog, log: db.log, pending: db.pending, redeems: db.redeems };
-  const body = JSON.stringify(data); if (body === bkLast) return;
-  bkBusy = true;
-  try { await updateJson(sync, 'backups/' + db.role + '/log.json', null, () => Object.assign({ savedAt: new Date().toISOString() }, data), 'نسخة تلقائية للسجل'); bkLast = body; cloudInd(true); }
+  const full = { v: 2, app: APP_VERSION, role: db.role, db: backupCopy(db), keys: bkKeys() };
+  const body = JSON.stringify(full); if (body === bkLast) return;
+  bkBusy = true; let blocked = false;
+  const guard = (d, put) => { if (bkShrunk(bkCount(d), db.log.length)) { blocked = true; return undefined; } return Object.assign({ savedAt: new Date().toISOString() }, put); };
+  try {
+    await updateJson(sync, 'backups/' + db.role + '/full.json', null, d => guard(d, full), 'نسخة تلقائية كاملة');
+    if (!blocked) await updateJson(sync, 'backups/' + db.role + '/log.json', null, d => guard(d, data), 'نسخة تلقائية للسجل');
+    if (blocked) { cloudInd(false); offerCloudRestore(); } else { bkLast = body; cloudInd(true); }
+  }
   catch (e) { cloudInd(false); } finally { bkBusy = false; }
+}
+// أي تغيير محلي (جرد، مشتريات، ريمدي، طلبات خاصة...) يطلق النسخة السحابية بعد 5 ثواني من آخر تعديل
+(function () {
+  try {
+    const set0 = Storage.prototype.setItem, del0 = Storage.prototype.removeItem;
+    Storage.prototype.setItem = function (k, v) { set0.call(this, k, v); try { if (this === localStorage && bkKeyOk(k) && !BK_RESTORING) cloudBackupSoon(); } catch (e) {} };
+    Storage.prototype.removeItem = function (k) { del0.call(this, k); try { if (this === localStorage && bkKeyOk(k) && !BK_RESTORING) cloudBackupSoon(); } catch (e) {} };
+  } catch (e) {}
+})();
+var BK_RESTORING = false, bkOffered = false, bkAsking = false;
+// استرجاع تلقائي: لو هذا الجوال فاضي (أو ناقص كثير) والنسخة السحابية فيها فواتير، يعرض إرجاعها كاملة
+async function offerCloudRestore() {
+  const sync = getSync(), db = loadDb(); if (!sync || !db.role || bkOffered || bkAsking) return; bkAsking = true;
+  try {
+  let full = null, lg = null;
+  try { full = (await readJson(sync, 'backups/' + db.role + '/full.json', null)).data; } catch (e) {}
+  if (!full || !full.db) { full = null; try { lg = (await readJson(sync, 'backups/' + db.role + '/log.json', null)).data; } catch (e) {} }
+  const src = full ? full.db : lg, n = bkCount(src);
+  if (!src || !bkShrunk(n, db.log.length)) return;
+  bkOffered = true;   // نسأل مرة وحدة بكل فتحة للبرنامج
+  const when = (full || lg).savedAt ? new Date((full || lg).savedAt).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  if (!confirm('لقيت نسخة سحابية لبياناتك فيها ' + n + ' فاتورة' + (full ? ' مع الجرد والمشتريات وريمدي وباقي البيانات' : '') + (when ? '\nآخر حفظ: ' + when : '') + '\n\nهذا الجوال فيه ' + db.log.length + ' فاتورة بس. أرجّع النسخة السحابية على هذا الجوال؟')) return;
+  bkRestore(src, full ? full.keys : null);
+  alert('رجعت ' + n + ' فاتورة ✔'); location.reload();
+  } finally { bkAsking = false; }
+}
+function bkRestore(src, keys) {
+  const cur = loadDb(), d = Object.assign({}, src);
+  ['pins', 'role', 'shared', 'fails', 'recMail', 'recMail0', 'pinNotice', 'recHash'].forEach(k => { if (d[k] === undefined || d[k] === null) d[k] = cur[k]; });
+  delete d.savedAt; delete d.v; delete d.app; delete d._keys;
+  BK_RESTORING = true;
+  try {
+    if (keys) Object.keys(keys).forEach(k => { if (bkKeyOk(k) && typeof keys[k] === 'string') { try { localStorage.setItem(k, keys[k]); } catch (e) {} } });
+    localStorage.setItem(DB_KEY, JSON.stringify(d));
+  } finally { BK_RESTORING = false; }
+  bkLast = '';
+  return d;
 }
 addEventListener('online', () => cloudBackupSoon());
