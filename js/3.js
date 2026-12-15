@@ -1,4 +1,4 @@
-const APP_VERSION = '210';   // v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
+const APP_VERSION = '211';   // v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
 const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
@@ -127,7 +127,7 @@ async function openJoin(code, pass) {
   if (!String(pass || '').trim()) throw new Error('اكتب «رمز الرابط» اللي قاله لك الدعم الفني');
   try {
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64uBytes(m[2]) }, await joinKey(pass, b64uBytes(m[1]), 'decrypt'), b64uBytes(m[3]));
-    const j = JSON.parse(new TextDecoder().decode(pt)); if (j && j.r && j.t) return j;
+    const j = JSON.parse(new TextDecoder().decode(pt)); if (j && j.r && (j.t || j.k)) return j;   // v211: k = تذكرة السيرفر (بدون توكن)
   } catch (e) {}
   throw new Error('رمز الرابط غلط — تأكد منه من الدعم الفني');
 }
@@ -258,24 +258,87 @@ function fillOnlineCost(db, rec) {
 }
 // ================= الترقيم المشترك (مستودع خاص في GitHub) =================
 const SYNC_KEY = 'rax3d_sync';   // منفصل عن البيانات عشان ما يدخل في النسخة الاحتياطية
-function getSync() { try { const v = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); return v && v.token && v.repo ? v : null; } catch (e) { return null; } }
+function getSync() { try { const v = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); return v && v.repo && (v.sess || v.token) ? v : null; } catch (e) { return null; } }
 function setSync(v) { if (v) localStorage.setItem(SYNC_KEY, JSON.stringify(v)); else localStorage.removeItem(SYNC_KEY); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function b64e(str) { const b = new TextEncoder().encode(str); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); }
 function b64d(str) { const bin = atob(String(str).replace(/\s/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
 // v47/v210: التوكن يُستخدم على المستودع الخاص (rax3dsa/rax3d-data) فقط. أي مستودع *.github.io أو rax3d-shop (الموقع العام) مرفوض بلا استثناء.
 const PUBLIC_REPO_RE = /(\.github\.io|\/rax3d-shop)$/i;
-function gh(sync, method, body, path) {
+function gh(sync, method, body, path, raw) {
   if (PUBLIC_REPO_RE.test(String(sync.repo))) return Promise.reject(new Error('ممنوع: رمز GitHub يُستخدم على المستودع الخاص فقط'));
-  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 12000);
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), raw ? 180000 : 12000);
+  // v211: الجوال المربوط بالسيرفر ما عنده توكن: يقرأ ويكتب عبر بوابة السيرفر بجلسة الرقم السري (نفس ردود GitHub بالضبط)
+  if (sync.sess) {
+    const go = s => fetch(GW_API + '/app/gh?m=' + method + '&p=' + encodeURIComponent(path || 'counter.json') + (raw ? '&raw=1' : ''), {
+      method: 'POST', cache: 'no-store', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'X-Rax-S': s }, body: body ? JSON.stringify(body) : undefined });
+    return go(sync.sess)
+      .then(async r => { if (r.status !== 401) return r; const ns = await gwRelogin(); if (!ns) return r; sync.sess = ns; return go(ns); })
+      .catch(e => { if (e && e.name === 'AbortError') throw new Error('الاتصال بطيء، جرّب مرة ثانية'); throw new Error('ما فيه اتصال بالإنترنت — هذي الخاصية تحتاج إنترنت'); })
+      .finally(() => clearTimeout(t));
+  }
   return fetch('https://api.github.com/repos/' + sync.repo + '/contents/' + (path || 'counter.json'), {
     method, cache: 'no-store', signal: ctrl.signal,
-    headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    headers: { Authorization: 'Bearer ' + sync.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
     body: body ? JSON.stringify(body) : undefined
   }).catch(() => { throw new Error('ما فيه اتصال بالإنترنت — هذي الخاصية تحتاج إنترنت'); })
     .finally(() => clearTimeout(t));
 }
+// ---- v211: بوابة السيرفر (rax3d-pay). التوكن الوحيد في السيرفر؛ الجوال يحفظ «جلسة» موقّعة تخص بيانات البرنامج فقط ----
+const GW_API = 'https://rax3d-pay.rax3d.workers.dev';
+let GW_PIN = '', GW_TRY = '', GW_ROLE = '', GW_DONE = '', GW_RL = null;
+async function gwPost(path, body, sess) {
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const r = await fetch(GW_API + path, { method: 'POST', cache: 'no-store', signal: ctrl.signal, headers: Object.assign({ 'Content-Type': 'application/json' }, sess ? { 'X-Rax-S': sess } : {}), body: JSON.stringify(body || {}) });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    return { status: r.status, j: j || {} };
+  } catch (e) { return { status: 0, j: {} }; } finally { clearTimeout(t); }
+}
+function gwStore(sess) { const cur = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null') || {}; setSync({ repo: cur.repo || 'rax3dsa/rax3d-data', sess: sess, at: Date.now() }); }   // التوكن القديم ينمسح هنا من الجوال
+// بعد رقم سري صحيح (مرة بكل فتح): ينقل الجوال من التوكن للسيرفر، أو يجدد الجلسة، أو يزامن رقم سري تغيّر بالبرنامج
+async function gwEnsure(role, pin) {
+  let cur = null; try { cur = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); } catch (e) {}
+  if (!cur || !cur.repo || PUBLIC_REPO_RE.test(String(cur.repo))) return 'none';
+  if (cur.sess) {
+    let r = await gwPost('/app/login', { role: role, pin: pin });
+    if (r.j.ok && r.j.sess) { gwStore(r.j.sess); return 'renewed'; }
+    if (r.j.reason === 'pin' || r.j.reason === 'none') {   // الرقم تغيّر بالبرنامج (أو استرجاع): الجلسة الحالية تثبت الجوال، فنحدّث رقم السيرفر
+      r = await gwPost('/app/setpin', { role: role, pin: pin }, cur.sess);
+      if (r.j.ok && r.j.sess) { gwStore(r.j.sess); return 'pin-synced'; }
+    }
+    if (r.status === 401 && cur.token) { /* الجلسة ماتت والتوكن القديم موجود: نربط من جديد تحت */ } else return 'kept';
+  }
+  if (cur.token) {
+    const r = await gwPost('/app/enroll', { role: role, pin: pin, token: cur.token });
+    if (r.j.ok && r.j.sess) { gwStore(r.j.sess); return 'moved'; }
+    return 'legacy';   // السيرفر ما رد (أو ما تحدّث بعد): يكمل بالتوكن مثل قبل، ويحاول مرة ثانية الفتح الجاي
+  }
+  return 'none';
+}
+function gwSoon(role, pin) {
+  GW_PIN = pin; GW_ROLE = role;
+  const k = role + '|' + pin; if (GW_DONE === k) return; GW_DONE = k;
+  gwEnsure(role, pin).catch(() => { GW_DONE = ''; });
+}
+async function gwJoin(ticket, pin) {   // رابط من الدعم الفني (تذكرة السيرفر) + رقم مدخل البيانات الجديد → جلسة
+  const r = await gwPost('/app/join', { ticket: ticket, pin: pin });
+  if (r.j.ok && r.j.sess) return r.j.sess;
+  if (r.j.reason === 'used') throw new Error('هذا الرابط مستخدم من قبل — اطلب رابط جديد من الدعم الفني');
+  if (r.j.reason === 'expired') throw new Error('الرابط انتهت صلاحيته (48 ساعة) — اطلب رابط جديد من الدعم الفني');
+  throw new Error(r.status ? 'الرابط غير صالح — اطلب رابط جديد من الدعم الفني' : 'ما فيه اتصال بالإنترنت');
+}
+// الجلسة انتهت أثناء العمل: دخول صامت بالرقم السري اللي بالذاكرة، أو الرقم اللي ينكتب الحين بشاشة القفل (لو الرقم تغيّر)
+function gwRelogin() {
+  let role = GW_ROLE; try { role = role || loadDb().role || ''; } catch (e) {}
+  const pins = [GW_PIN, GW_TRY].filter((x, i, a) => x && a.indexOf(x) === i);
+  if (!role || !pins.length) return Promise.resolve(null);
+  if (!GW_RL) GW_RL = (async () => { for (const pin of pins) { const r = await gwPost('/app/login', { role: role, pin: pin }); if (r.j.ok && r.j.sess) { gwStore(r.j.sess); return r.j.sess; } if (r.j.reason !== 'pin') break; } return null; })().finally(() => setTimeout(() => { GW_RL = null; }, 3000));
+  return GW_RL;
+}
 function ghErr(res) {
+  if (res.status === 401 && getSync() && getSync().sess) return new Error('انتهى ربط هذا الجوال بالسيرفر — اقفل التطبيق وافتحه برقمك السري وأنت متصل بالإنترنت');
+  if (res.status === 403 && getSync() && getSync().sess) return new Error('هذا الملف غير مسموح لهذا الجوال');
   if (res.status === 401) return new Error('رمز GitHub غير صالح أو انتهت صلاحيته — حدّثه من الإحصائيات ← الترقيم المشترك');
   if (res.status === 403) return new Error('رمز GitHub ما عنده صلاحية الكتابة على المستودع');
   if (res.status === 404) return new Error('المستودع غير موجود — تأكد من الاسم');
@@ -284,6 +347,7 @@ function ghErr(res) {
 async function readJson(sync, path, def) {
   const res = await gh(sync, 'GET', null, path);
   if (res.status === 404) {   // الملف ما انشأ بعد، أو المستودع غلط
+    if (sync.sess) return { data: def, sha: null };   // عبر السيرفر: المستودع ثابت عنده، فـ 404 = الملف ما انشأ بعد
     const chk = await fetch('https://api.github.com/repos/' + sync.repo, { cache: 'no-store', headers: { Authorization: 'Bearer ' + sync.token } }).catch(() => null);
     if (chk && chk.ok) return { data: def, sha: null };
     throw ghErr(chk || res);
@@ -340,11 +404,11 @@ async function auth(db, pin, refresh) {
   let ok = false;
   if (db.role === 'admin') ok = await adminPinOk(db, p);
   else {
-    if (refresh) await pullShared(db);
+    if (refresh) { GW_TRY = p; await pullShared(db); }
     ok = !!p && !!(db.shared && db.shared.partnerHash) && await partnerOk(p, db.shared.partnerHash);
     if (ok && String(db.shared.partnerHash).indexOf('p2$') !== 0) upgradePartnerHash(p, db.shared.partnerHash);
   }
-  if (ok) { if (db.fails.n) { db.fails = { n: 0, until: 0 }; saveDb(db); } return db.role; }
+  if (ok) { if (db.fails.n) { db.fails = { n: 0, until: 0 }; saveDb(db); } gwSoon(db.role, p); return db.role; }
   db.fails.n = (db.fails.n || 0) + 1;
   if (db.fails.n >= 10) db.fails = { n: 0, until: Date.now() + 15 * 60 * 1000 };
   saveDb(db); throw new Error('BAD_PIN');
@@ -655,18 +719,19 @@ const API = {
     const db = await adminDb(pin);
     if (d.off) { setSync(null); return 'off'; }
     const repo = String(d.repo || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '');
-    const token = String(d.token || '').trim() || ((getSync() || {}).token || '');
+    const old = getSync(), token = String(d.token || '').trim() || ((old || {}).token || '');
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('اكتب اسم المستودع بهالشكل: rax3dsa/rax3d-data');
     if (PUBLIC_REPO_RE.test(repo)) throw new Error('هذا مستودع الموقع العام — اكتب المستودع الخاص: rax3dsa/rax3d-data');
-    if (!token) throw new Error('الصق رمز GitHub');
-    const sync = { repo, token };
+    if (!token && !(old && old.sess)) throw new Error('الصق رمز GitHub');
+    const sync = token ? { repo, token } : old;   // v211: مربوط بالسيرفر من قبل → ما يحتاج توكن
     const c = await readCounter(sync);
     const start = Math.floor(+d.next) || 0;
     if (start > 0) await setCounter(sync, start);
     else if (!c.next) await setCounter(sync, db.nextNum);
     setSync(sync);
+    if (sync.token) { GW_DONE = ''; try { await gwEnsure('admin', String(pin)); } catch (e) {} }   // v211: التوكن يُستخدم مرة لإثبات الجوال، بعدها ينمسح ويبقى في السيرفر فقط
     await pushShared();
-    return (await readCounter(sync)).next;
+    return (await readCounter(getSync() || sync)).next;
   },
   async peekNumber(pin) {
     const db = loadDb(); await auth(db, pin); const sync = getSync();
@@ -724,7 +789,14 @@ const API = {
     if (!sync) throw new Error('فعّل الترقيم المشترك أولاً (فوق)');
     if (String(pass || '').trim().length < 6) throw new Error('رمز الرابط لازم يكون 6 خانات أو أكثر');
     await pushShared();
-    return sealJoin({ r: sync.repo, t: sync.token }, pass);   // v47: التوكن مشفّر، ما ينفتح إلا برمز الرابط
+    const cur = getSync() || sync;
+    if (cur.sess) {   // v211: الرابط يحمل تذكرة من السيرفر (48 ساعة، مرة وحدة) بدل التوكن
+      let r = await gwPost('/app/ticket', {}, cur.sess);
+      if (r.status === 401) { const ns = await gwRelogin(); if (ns) r = await gwPost('/app/ticket', {}, ns); }
+      if (!r.j.ok || !r.j.ticket) throw new Error(r.status ? 'السيرفر ما جهّز الرابط (' + r.status + ')، جرّب بعد شوي' : 'ما فيه اتصال بالإنترنت');
+      return sealJoin({ r: cur.repo, k: r.j.ticket }, pass);
+    }
+    return sealJoin({ r: cur.repo, t: cur.token }, pass);   // v47: التوكن مشفّر، ما ينفتح إلا برمز الرابط
   },
   async joinPartner(d) {
     if (loadDb().role) throw new Error('هذا الجوال مُعد من قبل');
@@ -732,13 +804,14 @@ const API = {
     if (!/^[0-9]{4,12}$/.test(p)) throw new Error('الرقم السري لازم يكون أرقام من 4 إلى 12 خانة');
     if (p !== String(d.pin2 || '').trim()) throw new Error('الرقمين مو متطابقين، اكتبه مرة ثانية');
     const j = await openJoin(d.code, d.pass);
-    const sync = { repo: j.r, token: j.t };
+    const sync = j.k ? { repo: j.r, sess: await gwJoin(j.k, p) } : { repo: j.r, token: j.t };
     const c = await readJson(sync, 'shared.json', null);
     if (!c.data) throw new Error('الدعم الفني ما فعّل الترقيم المشترك بعد');
     const h = await pinHashNew(p);
     const shared = await updateJson(sync, 'shared.json', null, cur => Object.assign({}, cur || {}, { partnerHash: h }), 'ربط جوال مدخل البيانات');
     setSync(sync);
     const db = loadDb(); db.role = 'partner'; db.shared = shared; db.pins = null; db.fails = { n: 0, until: 0 }; db.seenPinTs = Date.now(); saveDb(db);
+    if (sync.token) gwSoon('partner', p);   // رابط قديم فيه توكن: ينتقل للسيرفر فورًا وينمسح التوكن
     return true;
   },
   // --- الدعم الفني: مدخل البيانات يرسل، الدعم الفني يستلم ---
@@ -781,6 +854,7 @@ const API = {
   },
   async resetByLink(d) {   // من رابط الدعم الفني في Safari
     const j = await openJoin(d.code, d.pass);
+    if (j.k) { const p = String(d.pin || '').trim(); if (!/^[0-9]{4,12}$/.test(p) || p !== String(d.pin2 || '').trim()) throw new Error('الرقمين مو متطابقين، اكتبه مرة ثانية'); await doReset({ repo: j.r, sess: await gwJoin(j.k, p) }, d); return true; }
     await doReset({ repo: j.r, token: j.t }, d);
     return true;
   },
