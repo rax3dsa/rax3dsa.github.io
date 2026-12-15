@@ -1609,10 +1609,10 @@ $('restoreIn').onchange = () => {
 function renderSync() {
   const sy = getSync(), st = $('syncState');
   $('syncRepo').value = sy ? sy.repo : ($('syncRepo').value || 'rax3dsa/rax3d-data');
-  $('syncToken').placeholder = sy ? 'محفوظ ✔' : 'github_pat_…';
+  $('syncToken').placeholder = sy ? (sy.sess ? 'ما يحتاج — التوكن محفوظ في السيرفر فقط 🔒' : 'محفوظ ✔') : 'github_pat_…';
   $('syncOff').style.display = sy ? '' : 'none';
   st.style.color = sy ? 'var(--good)' : 'var(--mute)';
-  st.textContent = sy ? 'مفعّل ✔ — الجوالين يأخذون الأرقام من نفس العدّاد' : 'غير مفعّل — هذا الجوال يرقّم لحاله';
+  st.textContent = sy ? 'مفعّل ✔ — الجوالين يأخذون الأرقام من نفس العدّاد' + (sy.sess ? ' · مربوط عبر السيرفر برقمك السري، وما فيه توكن على هذا الجوال 🔒' : ' · التوكن لسا على هذا الجوال، وبينتقل للسيرفر تلقائيًا أول ما تفتح التطبيق برقمك السري وأنت متصل') : 'غير مفعّل — هذا الجوال يرقّم لحاله';
 }
 function syncCall(d) {
   const msg = $('syncMsg'); msg.style.color = 'var(--mute)'; msg.textContent = 'جاري الاتصال…';
@@ -1778,9 +1778,7 @@ async function downloadPiece(id) {
     if (!sync) throw new Error('الجوال غير مربوط بالمستودع — فعّل الترقيم المشترك أول');
     const info = await pieceInfo(id); if (!info || !info.file) throw new Error('ما لقينا ملف لهذي القطعة');
     $('fileTitle').textContent = '🖨️ ' + info.name;
-    const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 180000);
-    const res = await fetch('https://api.github.com/repos/' + sync.repo + '/contents/' + info.file, { cache: 'no-store', signal: ctrl.signal,
-      headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } }).finally(() => clearTimeout(tm));
+    const res = await gh(sync, 'GET', null, info.file, true);   // v211: عبر السيرفر (أو التوكن القديم لين ينتقل)
     if (!res.ok) throw ghErr(res);
     const blob = new Blob([await res.arrayBuffer()], { type: 'application/octet-stream' }), name = info.fileName || (id + '.3mf');
     mailedFiles.add(name);   // ملف كبير — ما ينرسل للإيميل
