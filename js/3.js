@@ -1,4 +1,4 @@
-const APP_VERSION = '209';   // v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
+const APP_VERSION = '210';   // v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
 const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
@@ -21,6 +21,9 @@ function migrateColors(d) {
   });
   return n;
 }
+// v210: بصمة FNV-1a لنص (تُستخدم عشان ما يبقى إيميل قديم مكتوب في الكود العام)
+const strH = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
+const OLD_REC_H = ['79a4ab2a', '93a31cef'];   // إيميلات الاسترجاع القديمة
 function loadDb() {
   let d = null; try { d = JSON.parse(localStorage.getItem(DB_KEY) || 'null'); } catch (e) {}
   if (!d || typeof d !== 'object') d = {};
@@ -29,7 +32,7 @@ function loadDb() {
   d.nextNum = Number(d.nextNum) || 1; d.pins = d.pins || null; d.fails = d.fails || { n: 0, until: 0 };
   d.role = d.role || (d.pins && (d.pins.admin || d.pins.adminH) ? 'admin' : null);   // جوال الدعم الفني أو جوال مدخل البيانات
   d.shared = d.shared || null; d.pending = Array.isArray(d.pending) ? d.pending : []; d.redeems = Array.isArray(d.redeems) ? d.redeems : [];
-  if (d.recMail === 'rax3d.sa@gmail.com' || d.recMail === 'rashid.aw@hotmail.com') d.recMail = null;   // الإيميل المعتمد الجديد
+  if (d.recMail && OLD_REC_H.includes(strH(String(d.recMail).toLowerCase()))) d.recMail = null;   // الإيميل المعتمد الجديد (v210: الإيميلات القديمة محفوظة كبصمة بدل نصها)
   if (migrateColors(d)) { try { saveDb(d); } catch (e) {} }   // يحفظها مرة وحدة (والنسخة السحابية تلحقها)
   return d;
 }
@@ -260,11 +263,10 @@ function setSync(v) { if (v) localStorage.setItem(SYNC_KEY, JSON.stringify(v)); 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function b64e(str) { const b = new TextEncoder().encode(str); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); }
 function b64d(str) { const bin = atob(String(str).replace(/\s/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
-// v47: التوكن يُستخدم على المستودع الخاص (rax3dsa/rax3d-data) فقط. أي مستودع *.github.io (الموقع العام) مرفوض،
-// إلا الكتابة الوحيدة المعزولة publicWritePoints() على points.json في مستودع المتجر rax3d-shop (انظر تحت).
+// v47/v210: التوكن يُستخدم على المستودع الخاص (rax3dsa/rax3d-data) فقط. أي مستودع *.github.io أو rax3d-shop (الموقع العام) مرفوض بلا استثناء.
 const PUBLIC_REPO_RE = /(\.github\.io|\/rax3d-shop)$/i;
 function gh(sync, method, body, path) {
-  if (PUBLIC_REPO_RE.test(String(sync.repo)) && !(sync._public && sync._public === path)) return Promise.reject(new Error('ممنوع: رمز GitHub يُستخدم على المستودع الخاص فقط'));
+  if (PUBLIC_REPO_RE.test(String(sync.repo))) return Promise.reject(new Error('ممنوع: رمز GitHub يُستخدم على المستودع الخاص فقط'));
   const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 12000);
   return fetch('https://api.github.com/repos/' + sync.repo + '/contents/' + (path || 'counter.json'), {
     method, cache: 'no-store', signal: ctrl.signal,
@@ -364,7 +366,6 @@ const pushSharedSoon = () => { pushShared().catch(() => {}); };
 // ===== نشر أرصدة نقاط الولاء للموقع (points.json في مستودع المتجر rax3d-shop) =====
 // v47: المفتاح = PBKDF2-SHA256(الجوال، ملح ثابت للتطبيق، 300 ألف تكرار، 32 بايت hex) — نفس الحساب بالضبط في المتجر (shop/index.html ptsKey).
 // الملف فيه مفتاح ← نقاط فقط (بدون أسماء أو جوالات أو مبالغ).
-const PTS_REPO = 'rax3dsa/rax3d-shop', PTS_PATH = 'points.json';
 const PTS_SALT = 'RAX3D|loyalty-points|v2|7f3c9a1e', PTS_ITER = 300000, PTS_CACHE = 'rax3d_ptskeys';
 async function ptsKey(ph) { return hex(await pbkdf2(normPhone(ph), PTS_SALT, PTS_ITER, 256)); }
 async function publishPoints() {
@@ -378,13 +379,6 @@ async function publishPoints() {
   // النسخة العامة (points.json في المتجر) أُلغيت نهائياً: الأرصدة تُقرأ من الـ worker فقط.
   try { localStorage.setItem('rax3d_pts_v', '3'); } catch (e) {}
   return Object.keys(priv).length;
-}
-// ⚠️ هذي الكتابة الوحيدة على المستودع العام (المتجر rax3d.com) ومحصورة في ملف واحد: points.json.
-// كل القراءة والكتابة الثانية تروح للمستودع الخاص فقط (gh() يرفض غيره). لو التوكن Fine-grained على rax3d-data بس،
-// هذي الخطوة بتفشل بهدوء (403) والأرصدة ما تتحدث بالموقع — وكل شي ثاني يشتغل عادي.
-async function publicWritePoints(token, p) {
-  const tgt = { repo: PTS_REPO, token: token, _public: PTS_PATH };
-  await updateJson(tgt, PTS_PATH, null, cur => (cur && cur.v === 2 && JSON.stringify(cur.p) === JSON.stringify(p)) ? undefined : { v: 2, updated: Date.now(), p: p }, 'تحديث أرصدة نقاط الولاء');
 }
 // ===== مراحل الطلب للعميل (تتبّع الطلب في المتجر): tracking_private.json في المستودع الخاص: جوال ← طلباته (رقم، تاريخ، مرحلة، قطع). الـ worker يقرأ منه بعد تحقق المتجر من الجوال. =====
 // المرحلة تتحدد من قائمة «مرحلة الطلب» في كل فاتورة (الدعم الفني). الفاتورة بلا مرحلة: أقدم من 10 أيام = «تم التسليم»، وإلا «تم اعتماد الطلب».
@@ -697,16 +691,14 @@ const API = {
     const r = await sendMail(m, { _subject: '✅ تفعيل إيميل الإشعارات — RAX3D', 'الرسالة': 'تم ربط هذا الإيميل بتطبيق RAX3D: الفواتير والملفات والطلبات واسترجاع رمز الدخول ✔' });
     return r;
   },
-  recInfo() { const db = loadDb(); return db.role === 'admin' ? maskMail(db.recMail || DEF_MAIL) : ''; },
+  recInfo() { const db = loadDb(); return db.role === 'admin' ? maskMail(DEF_MAIL) : ''; },
   async sendRecovery() {   // يرسل رمز تحقق لإيميل الدعم الفني
     const db = loadDb(); if (db.role !== 'admin') throw new Error('هذي الخاصية لجوال الدعم الفني');
     const r0 = db.recMail0 || {};
     if (r0.sent && Date.now() - r0.sent < 60000) throw new Error('انتظر دقيقة قبل ما تطلب رمز ثاني');
-    const code = String(randCode()).slice(0, 6), m = db.recMail || DEF_MAIL;
-    let r = null;
-    if (m === DEF_MAIL) { try { r = await mailCodeViaWorker(code); } catch (e) { r = null; } }   // v68: مسار لا يعتمد على FormSubmit، وإن فشل نرجع له
-    if (!r) r = await sendMail(m, { _subject: '🔑 رمز استرجاع دخول الدعم الفني: ' + code, 'رمز التحقق': code, 'الوقت': nowStr(), 'ملاحظة': 'صالح لمدة 15 دقيقة. إذا ما طلبته تجاهل هذي الرسالة.' });
-    if (r === 'activate') throw new Error('الإيميل يحتاج تفعيل أول مرة — افتح رسالة FormSubmit في ' + maskMail(m) + ' واضغط Activate Form، وبعدها اطلب الرمز مرة ثانية');
+    const code = String(randCode()).slice(0, 6), m = DEF_MAIL;   // v210: رمز الاسترجاع يمر عبر الـ Worker فقط لإيميل المتجر (ما يمر على FormSubmit أو أي طرف ثالث)
+    let r = null; try { r = await mailCodeViaWorker(code); } catch (e) { r = null; }
+    if (!r) throw new Error('تعذّر إرسال رمز التحقق الحين، تأكد من الإنترنت وجرّب بعد دقيقة');
     const db2 = loadDb(); db2.recMail0 = { hash: await hashPin('mail:' + code), exp: Date.now() + 15 * 60000, n: 0, sent: Date.now() }; saveDb(db2);
     return maskMail(m);
   },
