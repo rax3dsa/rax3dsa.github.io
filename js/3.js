@@ -1,4 +1,4 @@
-const APP_VERSION = '211';   // v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
+const APP_VERSION = '212';   // v212: الفاتورة حسب نظام التجارة الإلكترونية: طريقة التسليم ومكانه وتاريخه المتوقع، رسوم التوصيل سطر مستقل، مهلة العيب والإرجاع 7 أيام، والمدينة (الدمام). v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
 const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
@@ -171,9 +171,25 @@ function toggleAddon(it, name) {
 const PAYS = ['bank', 'cod', 'cash', 'online', 'paid'];
 // طريقة الدفع على الفاتورة: المحددة يدويًا، وإلا من نوع الطلب (طلب المتجر: دفع عند الاستلام أو إلكتروني)
 function payInfo(r) {
-  const k = r.pay || (r.cod ? 'cod' : r.online ? 'online' : ''); if (!k) return null; const total = Math.round((+r.total || 0) * 100) / 100;
+  const k = r.pay || (r.cod ? 'cod' : r.online ? 'online' : ''); if (!k) return null; const total = Math.round(((+r.total || 0) + Math.max(0, +r.ship || 0)) * 100) / 100;
   return { bank: { t: 'طريقة الدفع: تحويل بنكي', s: 'بعد التحويل أرسل صورة الإيصال لتأكيد الطلب' }, cod: { t: 'طريقة الدفع: الدفع عند الاستلام', s: 'المطلوب دفعه عند الاستلام: ' + total + ' ر.س' },
            cash: { t: 'طريقة الدفع: نقدًا ✓ مدفوعة', s: '' }, online: { t: 'طريقة الدفع: دفع إلكتروني ✓ مدفوعة', s: '' }, paid: { t: 'طريقة الدفع: ✓ مدفوعة', s: '' } }[k];
+}
+// v212: بيانات التسليم في الفاتورة (نظام التجارة الإلكترونية: تاريخ التسليم ومكانه، ورسوم التوصيل مستقلة)
+const DLV_CITY = 'الدمام';
+function dlvOf(d) {   // من نموذج الفاتورة
+  const mode = d.mode === 'delivery' ? 'delivery' : 'pickup', fee = mode === 'delivery' ? Math.max(0, Math.round((+d.ship || 0) * 100) / 100) : 0;
+  const o = { mode, place: String(d.place || '').trim().slice(0, 120) || (mode === 'pickup' ? 'استلام مباشر، ' + DLV_CITY : '') };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(d.dlvDate || ''))) o.dlvDate = d.dlvDate;
+  if (fee > 0) o.ship = fee;
+  if (!o.place) delete o.place;
+  return o;
+}
+function dlvInfo(r) {   // للفاتورة: الفواتير القديمة بلا بيانات تسليم تأخذ قيمة معقولة (تاريخ الفاتورة + 7 أيام)
+  const mode = r.mode || (r.online && !r.cod && Number(r.ship) > 0 ? 'delivery' : 'pickup');
+  const place = r.place || (r.pickupAt === 'ريمدي' ? 'فرع ريمدي، ' + DLV_CITY : mode === 'delivery' ? 'يُتفق عليه مع العميل' : 'استلام مباشر، ' + DLV_CITY);
+  let date = r.dlvDate || ''; if (!date) { const t = Date.parse(String(r.date || '') + 'T00:00:00Z'); if (!isNaN(t)) date = new Date(t + 7 * 864e5).toISOString().slice(0, 10); }
+  return { mode, label: mode === 'delivery' ? 'توصيل' : (r.pickupAt === 'ريمدي (جزئي)' ? 'استلام (قطع ريمدي من فرعه) + ' + (r.mode === 'delivery' ? 'توصيل' : 'استلام') : 'استلام'), place, date };
 }
 const DEP_PCT = 25;
 const depositFor = (items, total) => { const its = (items || []).filter(i => i && !i.gift && +i.q > 0); return its.some(isBulk) && total > 0 ? Math.ceil(total * DEP_PCT / 100 - 1e-9) : 0; };
@@ -680,6 +696,7 @@ const API = {
       desc: lines.map(l => withColor(l) + ' (' + l.q + ')').join(' ، '), qty: lines.reduce((a, l) => a + l.q, 0),
       disc: R2(lines.reduce((a, l) => a + l.disc, 0)), total: R2(lines.reduce((a, l) => a + l.total, 0)),
       profit: R2(lines.reduce((a, l) => a + l.profit, 0)), sugg: R2(lines.reduce((a, l) => a + l.sugg, 0)),
+      ...dlvOf(data),
       sub: R2(lines.reduce((a, l) => a + l.line, 0)), items: lines.map(l => Object.assign({ desc: l.desc, color: l.color, q: l.q, unit: l.unit, line: l.line, cost: l.cost, w: l.w, h: l.h, m: l.m, sec: l.sec, type: l.type, auto: l.auto, dp: l.dp }, l.acc > 0 ? { acc: l.acc } : {}, l.an ? { an: l.an } : {}))
     };
     try {   // هدية مفاجأة عند ترقية العميل لمستوى أعلى (تذكير للمالك؛ الهدية نفسها بقراره)
@@ -1822,6 +1839,13 @@ function drawInvoice(r, logo) {
   box(M, y, R - lab - M, rh, CREAM); txt(r.client || '', R - lab - 14, y + rh / 2, { max: R - lab - M - 30 });
   y += rh; box(R - lab, y, lab, rh, '#F1ECE0'); txt('رقم الجوال', R - 14, y + rh / 2, { w: 700 });
   box(M, y, R - lab - M, rh, CREAM); txt(r.phone || '', R - lab - 14, y + rh / 2, { ltr: true, a: 'right' });
+  { const dv = dlvInfo(r);   // v212: التسليم (نظام التجارة الإلكترونية)
+    y += rh; box(R - lab, y, lab, rh, '#F1ECE0'); txt('طريقة التسليم', R - 14, y + rh / 2, { w: 700 });
+    box(W / 2, y, R - lab - W / 2, rh); txt(dv.label, R - lab - 14, y + rh / 2, { max: R - lab - W / 2 - 28 });
+    box(W / 2 - lab, y, lab, rh, '#F1ECE0'); txt('التسليم المتوقع', W / 2 - 14, y + rh / 2, { w: 700, s: 22 });
+    box(M, y, W / 2 - lab - M, rh); txt(dv.date, M + (W / 2 - lab - M) / 2, y + rh / 2, { a: 'center', ltr: true, s: 26 });
+    y += rh; box(R - lab, y, lab, rh, '#F1ECE0'); txt('مكان التسليم', R - 14, y + rh / 2, { w: 700 });
+    box(M, y, R - lab - M, rh); txt(dv.place, R - lab - 14, y + rh / 2, { max: R - lab - M - 30 }); }
   // جدول القطع: # | الوصف | العدد | سعر الوحدة | الإجمالي (من اليمين)
   y += rh + 50;
   const cols = [80, 520, 130, 175, 175], heads = ['#', 'وصف القطعة', 'العدد', 'سعر الوحدة', 'الإجمالي'];
@@ -1848,7 +1872,7 @@ function drawInvoice(r, logo) {
   // المجاميع (يسار) + ملاحظات (يمين)
   y += 40; const tw = 420, tl = 210;
   const shp = Math.max(0, Number(r.ship) || 0);   // 201: رسوم التوصيل التي دفعها العميل في المتجر (لا تدخل في المبيعات والأرباح)
-  const rows = [['المجموع', money(r.sub || (r.total + r.disc)), '#F1ECE0'], ['الخصومات', money(r.disc), '#F1ECE0']].concat(shp > 0 ? [['التوصيل', money(shp), '#F1ECE0']] : [], [['المجموع النهائي', money(R2((Number(r.total) || 0) + shp)), '#111']]);
+  const rows = [['المجموع', money(r.sub || (r.total + r.disc)), '#F1ECE0'], ['الخصومات', money(r.disc), '#F1ECE0']].concat(shp > 0 || dlvInfo(r).mode === 'delivery' ? [['رسوم التوصيل', shp > 0 ? money(shp) : 'مجاني', '#F1ECE0']] : [], [['المجموع النهائي', money(R2((Number(r.total) || 0) + shp)), '#111']]);
   box(M + tw + 20, y, R - M - tw - 20, rh * rows.length); txt('ملاحظات:', R - 14, y + 26, { c: '#999', s: 21 });
   const lp = r.phone ? loyalty(r.phone, r) : null;
   if (lp) { txt('⭐ نقاط الولاء من هذي الفاتورة: \u2066+' + lp.earned + '\u2069', R - 14, y + 72, { w: 700, s: 24, c: GOLD }); txt('رصيدك الحالي: ' + lp.balance + ' نقطة', R - 14, y + 112, { s: 23 }); }
@@ -1882,10 +1906,10 @@ function drawInvoice(r, logo) {
   }
   // سياسة الاستبدال والاسترجاع (تنطبع على كل فاتورة)
   const POLICY = [
-    'إذا وصلتك القطعة مكسورة، أو فيها عيب طباعة، أو تختلف عن طلبك في اللون أو المقاس، راسلنا خلال 3 أيام من الاستلام مع صورة، ونعيد طباعتها أو نستبدلها مجاناً.',
-    'لأن القطع تنصنع لك خصيصاً، ما نقبل الإرجاع بسبب تغيير الرأي بعد بدء الطباعة.',
+    'إذا وصلتك القطعة مكسورة، أو فيها عيب طباعة، أو تختلف عن طلبك في اللون أو المقاس، راسلنا خلال 7 أيام من الاستلام مع صورة، ونعيد طباعتها أو نستبدلها مجاناً ونتحمل الشحن.',
+    'القطع الجاهزة من المتجر تقدر ترجعها خلال 7 أيام من الاستلام إذا ما استُخدمت وبحالتها الأصلية، ونرد المبلغ لنفس وسيلة الدفع، وشحن الإرجاع عليك.',
+    'القطع المخصّصة (اسم أو عبارة أو مقاس معدّل أو طلب خاص أو ملف ترسله) ما تُرجع إلا إذا فيها عيب.',
     'تقدر تلغي طلبك مجاناً قبل ما نبدأ الطباعة.',
-    'القطع المخصصة (اسم أو عبارة أو مقاس معدّل) تُستبدل فقط إذا فيها عيب.',
     'الفرق البسيط في درجة اللون أو ظهور خطوط الطبقات طبيعي في الطباعة ثلاثية الأبعاد، وما يُعتبر عيب.'
   ];
   {
@@ -1905,7 +1929,8 @@ function drawInvoice(r, logo) {
       let ly = top + 70;
       lay.blocks.forEach(b => { b.forEach((ln, k) => { if (k === 0) txt('•', R - 20, ly, { s: lay.sz, c: GOLD, w: 700 }); txt(ln, R - 44, ly, { s: lay.sz, c: '#333' }); ly += lay.lh; }); ly += 6; });
     } else {
-      txt('الاستبدال والاسترجاع: للعيوب خلال 3 أيام من الاستلام وتطبق سياسة الاستبدال والاسترجاع، راجع التفاصيل بالموقع rax3d.com', W / 2, y + 45, { a: 'center', s: 20, c: '#444', max: W - 2 * M });
+      txt('الاستبدال والاسترجاع: العيوب خلال 7 أيام من الاستلام، والقطع الجاهزة غير المستخدمة تُرجع خلال 7 أيام (عدا المخصّصة)', W / 2, y + 34, { a: 'center', s: 20, c: '#444', max: W - 2 * M });
+      if (pfy - 20 - (y + 34) > 50) txt('التفاصيل كاملة في سياسة الاستبدال والاسترجاع بالموقع rax3d.com', W / 2, y + 64, { a: 'center', s: 19, c: '#666', max: W - 2 * M });
     }
   }
   // الفوتر
@@ -1916,7 +1941,7 @@ function drawInvoice(r, logo) {
   txt('شكراً لتعاملكم مع RAX3D', fx, fy + 50, { a: 'center', s: 30, w: 700, c: GOLD });
   txt('WhatsApp: ' + WA_DISP + '   |   Email: rax3d.sa@hotmail.com', fx, fy + 93, { a: 'center', ltr: true, s: 24, w: 700, c: '#222' });
   txt('Instagram: @rax3d.sa   |   TikTok: @rax3d.sa   |   Snapchat: @rax3d.sa', fx, fy + 125, { a: 'center', ltr: true, s: 20, c: '#444' });
-  txt('رقم وثيقة العمل الحر: \u2066' + FL_NO + '\u2069', fx, fy + 160, { a: 'center', s: 23, c: '#444' });
+  txt('رقم وثيقة العمل الحر: \u2066' + FL_NO + '\u2069' + '  ·  الدمام، المملكة العربية السعودية', fx, fy + 160, { a: 'center', s: 22, c: '#444' });
   c.fillStyle = '#111'; c.fillRect(M, fy + 185, W - 2 * M, 14);
   return cv;
 }
