@@ -3,7 +3,7 @@ const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
 const DB_KEY = 'rax3d_db';
-const DEF_SETTINGS = { spool: 115, spoolW: 1000, run: 1.15, waste: 0.1, pack: 2.3, multSet: 3.5, multOne: 4.5, payFee: 3.2, payFix: 1.2, printer: 5521.74, printerLife: 4000, watt: 150, kwh: 0.18, goalStart: 10000, bankName: 'مصرف الراجحي', bankHolder: '', bankIban: '', nfcLink: 'https://rax3d.com/links', nfcApp: 'https://apps.apple.com/sa/app/nfc-tools/id1252962749' };
+const DEF_SETTINGS = { partnerSet: 0, spool: 115, spoolW: 1000, run: 1.15, waste: 0.1, pack: 2.3, multSet: 3.5, multOne: 4.5, payFee: 3.2, payFix: 1.2, printer: 5521.74, printerLife: 4000, watt: 150, kwh: 0.18, goalStart: 10000, bankName: 'مصرف الراجحي', bankHolder: '', bankIban: '', nfcLink: 'https://rax3d.com/links', nfcApp: 'https://apps.apple.com/sa/app/nfc-tools/id1252962749' };
 const STR_SET = ['bankName', 'bankHolder', 'bankIban', 'nfcLink', 'nfcApp', 'nfcRem'];   // إعدادات نصية (بيانات التحويل البنكي في الفاتورة)
 function ibanOk(v) { v = String(v || '').replace(/\s+/g, '').toUpperCase(); if (!/^SA\d{22}$/.test(v)) return false; const r = v.slice(4) + v.slice(0, 4); let m = 0; for (const ch of r) m = (m * (/\d/.test(ch) ? 10 : 100) + (/\d/.test(ch) ? +ch : ch.charCodeAt(0) - 55)) % 97; return m === 1; }
 // v76: فواتير محفوظة قبل حقل اللون: اللون المكتوب بعد اسم القطعة (« — أسود ») ينتقل لحقل اللون، والوصف الملخّص يتحدث
