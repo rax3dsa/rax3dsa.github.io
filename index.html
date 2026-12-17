@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://formsubmit.co https://rax3d.com https://rax3d-pay.rax3d.workers.dev; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RAX3D</title>
-<!-- const APP_VERSION = '212' -->
+<!-- const APP_VERSION = '213' -->
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,14 +13,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#1e1c18">
 <script src="qr.min.js"></script>
-<script src="js/0.js?v=212"></script>
-<script src="js/1.js?v=212"></script>
-<script src="js/2.js?v=212"></script>
+<script src="js/0.js?v=213"></script>
+<script src="js/1.js?v=213"></script>
+<script src="js/2.js?v=213"></script>
 <meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
-<link href="fonts/fonts.css?v=212" rel="stylesheet">
+<link href="fonts/fonts.css?v=213" rel="stylesheet">
 <style>
 :root{
   color-scheme:dark;
@@ -227,6 +227,9 @@ input[type=number],input[data-num]{direction:ltr;text-align:center}
 .row .mk{display:flex;gap:14px;margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;color:var(--mute)}
 .row .mk label{display:flex;align-items:center;gap:5px;cursor:pointer}
 .row .mk input{width:15px;height:15px;margin:0;accent-color:var(--gold)}
+.row .mk .dlvEd{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+.row .mk .dlvEd input,.row .mk .dlvEd select{width:auto;height:auto;min-height:30px;padding:3px 6px;font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:inherit}
+.row .mk .dlvEd input[type=text]{flex:1 1 140px;min-width:120px}
 .pdf.dl{border-color:var(--line);color:var(--text);cursor:pointer;font-family:inherit}
 .hb{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
 .hb .logout{margin-top:0}
@@ -779,8 +782,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div class="toast" id="toast" hidden></div>
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
-<script src="js/3.js?v=212"></script>
-<script src="js/4.js?v=212"></script>
-<script src="js/5.js?v=212"></script>
+<script src="js/3.js?v=213"></script>
+<script src="js/4.js?v=213"></script>
+<script src="js/5.js?v=213"></script>
 </body>
 </html>
