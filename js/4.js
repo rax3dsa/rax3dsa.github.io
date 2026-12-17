@@ -13,6 +13,7 @@ function showLock(msg) {
 }
 function pinError(err) {
   const m = String((err && err.message) || err);
+  if (m.indexOf('NOT_ADMIN') >= 0) { toast('هذا الإجراء للدعم الفني فقط'); return true; }
   if (m.indexOf('LOCKED') >= 0) { savePin(''); showLock('محاولات كثيرة خاطئة، جرّب بعد 15 دقيقة'); return true; }
   if (m.indexOf('BAD_PIN') >= 0) { savePin(''); showLock(PIN ? '' : 'الرمز غير صحيح'); return true; }
   return false;
@@ -1573,14 +1574,11 @@ function renderSettings() {
   if (!DATA) return;
   const v = Object.assign({}, DATA.settings, { nextNum: DATA.nextNum });
   $('setGrid').innerHTML = SET_FIELDS.map(([k, l]) => `<div><label for="set_${k}">${l}</label><input id="set_${k}" ${STR_SET.indexOf(k) < 0 ? 'type="number" inputmode="decimal"' : 'type="text" ' + (k === 'bankIban' ? 'dir="ltr" autocapitalize="characters" placeholder="SA00 0000 0000 0000 0000 0000"' : (k === 'nfcLink' || k === 'nfcApp') ? 'dir="ltr" inputmode="url" autocapitalize="off" placeholder="https://"' : '')} value="${esc(v[k] || '')}"></div>`).join('');
-  // v214: عرض الإعدادات لمدخل البيانات مؤقتًا (عرض فقط) بزر من الدعم الفني
+  // v215: إظهار كل الإعدادات لمدخل البيانات مؤقتًا بزر من الدعم الفني (التنفيذ يبقى للدعم الفني)
   const pOn = +(DATA.settings && DATA.settings.partnerSet) === 1, isP = DATA.role !== 'admin';
   if ($('pSetTog')) $('pSetTog').checked = pOn;
   document.body.classList.toggle('pset', isP && pOn);
-  if (isP) {
-    $('setGrid').querySelectorAll('input').forEach(i => { i.disabled = true; });
-    if (!pOn && $('settings').classList.contains('on')) document.querySelector('nav button[data-tab="new"]').click();
-  }
+  if (isP && !pOn && $('settings').classList.contains('on')) document.querySelector('nav button[data-tab="new"]').click();
 }
 $('renumBtn').onclick = () => {
   const pl = renumberPlan(DATA.log), msg = $('setMsg');
@@ -1595,7 +1593,7 @@ $('renumBtn').onclick = () => {
 };
 $('pSetTog').onchange = () => {
   const on = $('pSetTog').checked, msg = $('setMsg');
-  google.script.run.withSuccessHandler(() => { msg.style.color = 'var(--good)'; msg.textContent = on ? 'تم ✔ الإعدادات ظاهرة لمدخل البيانات (عرض فقط) حتى توقفها' : 'تم ✔ أُخفيت الإعدادات عن مدخل البيانات'; load();
+  google.script.run.withSuccessHandler(() => { msg.style.color = 'var(--good)'; msg.textContent = on ? 'تم ✔ كل الإعدادات ظاهرة لمدخل البيانات حتى توقفها' : 'تم ✔ أُخفيت الإعدادات عن مدخل البيانات'; load();
     notify('⚙️ عرض الإعدادات لمدخل البيانات', { 'الحالة': on ? 'مفعّل مؤقتًا (عرض فقط)' : 'متوقف' }); })
     .withFailureHandler(e => { $('pSetTog').checked = !on; if (pinError(e)) return; msg.style.color = 'var(--bad)'; msg.textContent = 'لم يتم: ' + ((e && e.message) || e); })
     .saveSettings({ partnerSet: on ? 1 : 0 }, PIN);

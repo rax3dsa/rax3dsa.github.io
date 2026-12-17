@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://formsubmit.co https://rax3d.com https://rax3d-pay.rax3d.workers.dev; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RAX3D</title>
-<!-- const APP_VERSION = '214' -->
+<!-- const APP_VERSION = '215' -->
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,14 +13,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#1e1c18">
 <script src="qr.min.js"></script>
-<script src="js/0.js?v=214"></script>
-<script src="js/1.js?v=214"></script>
-<script src="js/2.js?v=214"></script>
+<script src="js/0.js?v=215"></script>
+<script src="js/1.js?v=215"></script>
+<script src="js/2.js?v=215"></script>
 <meta name="referrer" content="no-referrer">
-<link rel="apple-touch-icon" href="icon.png">
-<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png?v=215">
+<link rel="icon" href="icon.png?v=215">
 <link rel="manifest" href="manifest.json">
-<link href="fonts/fonts.css?v=214" rel="stylesheet">
+<link href="fonts/fonts.css?v=215" rel="stylesheet">
 <style>
 :root{
   color-scheme:dark;
@@ -76,7 +76,7 @@ nav button i{position:absolute;top:5px;inset-inline-end:8px;width:9px;height:9px
 .stk-b{border:0;border-radius:999px;padding:7px 2px;font-size:12px;font-weight:700;cursor:pointer;color:#fff}.stk-b.ok{background:#2f9a57}.stk-b.buy{background:#d64545}.stk-b.need{background:#c9892b}.stk-b.off{background:#2a2825;color:#9a948a;border:1px solid var(--line)}
 .stk-q button,.stk-b,.stk-x,.stk-tabs button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .stk-x{border:0;background:none;color:var(--mute);cursor:pointer;font-size:18px;padding:0}
-.stk-due{border:1px solid #d64545;background:rgba(214,69,69,.12);border-radius:12px;padding:10px 12px;margin:10px 0;line-height:1.8}
+.stk-due{border:1px solid #d64545;background:rgba(215,69,69,.12);border-radius:12px;padding:10px 12px;margin:10px 0;line-height:1.8}
 nav .nl button.on{background:var(--gold-d);color:#000;font-weight:700}
 section{display:none} section.on{display:block}
 
@@ -236,7 +236,7 @@ input[type=number],input[data-num]{direction:ltr;text-align:center}
 .hbtn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:4px 11px;font-size:12px;position:relative;cursor:pointer;font-family:inherit}
 .hbtn i{position:absolute;top:-7px;left:-7px;background:var(--bad);color:#fff;border-radius:999px;min-width:19px;height:19px;font-size:11px;font-style:normal;line-height:19px;text-align:center;padding:0 5px}
 [hidden]{display:none!important}
-.partner .adm{display:none!important}.partner.pset nav .nl button[data-tab="settings"].adm{display:block!important}.partner.pset #settings .period:first-child h3::after{content:" — عرض فقط";color:var(--mute);font-size:12px}
+.partner .adm{display:none!important}.partner .ado,.partner:not(.pset) .sadm{display:none!important}.partner.pset nav .nl button[data-tab="settings"].adm{display:block!important}
 .pt{display:none}.partner .pt{display:inline-block}
 .st{width:100%;border-collapse:collapse;font-size:13px}
 .st th{color:var(--gold-t);font-weight:500;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
@@ -525,13 +525,13 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
   <section id="settings">
     <div class="period">
       <h3>إعدادات التسعير والترقيم</h3>
-      <label class="adm" style="display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:14px"><input type="checkbox" id="pSetTog" style="width:auto"> إظهار الإعدادات لمدخل البيانات مؤقتًا (عرض فقط)</label>
+      <label class="ado" style="display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:14px"><input type="checkbox" id="pSetTog" style="width:auto"> إظهار كل الإعدادات لمدخل البيانات مؤقتًا</label>
       <div class="grid g2" id="setGrid"></div>
       <p class="err" id="setMsg" style="margin:10px 0 0"></p>
-      <button class="save adm" id="setSave" style="margin-top:8px;font-size:16px;padding:12px">حفظ الإعدادات</button>
-      <button class="ghost adm" id="renumBtn" type="button" style="margin-top:8px">🔢 سد فجوات الترقيم</button>
+      <button class="save sadm" id="setSave" style="margin-top:8px;font-size:16px;padding:12px">حفظ الإعدادات</button>
+      <button class="ghost sadm" id="renumBtn" type="button" style="margin-top:8px">🔢 سد فجوات الترقيم</button>
     </div>
-    <div class="period adm">
+    <div class="period sadm">
       <h3>الترقيم المشترك والربط مع مدخل البيانات</h3>
       <p id="syncState" style="font-size:14px;margin:0 0 12px"></p>
       <label for="syncRepo">اسم المستودع الخاص</label>
@@ -544,7 +544,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
       <button class="save" id="syncSave" style="margin-top:8px;font-size:16px;padding:12px">تفعيل / حفظ</button>
       <button class="ghost" id="syncOff" style="margin-top:8px">إيقاف الترقيم المشترك على هذا الجوال</button>
     </div>
-    <div class="period adm" id="partnerBox">
+    <div class="period sadm" id="partnerBox">
       <h3>حساب مدخل البيانات</h3>
       <p id="pState" style="font-size:14px;margin:0 0 12px"></p>
       <label for="newPartner">تغيير رقم مدخل البيانات بنفسك (اختياري)</label>
@@ -555,21 +555,21 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
       <textarea id="joinOut" rows="3" dir="ltr" readonly hidden style="margin-top:8px"></textarea>
       <p class="err" id="joinMsg" style="margin:10px 0 0"></p>
     </div>
-    <div class="period adm">
+    <div class="period sadm">
       <h3>استرجاع نسخة احتياطية</h3>
       <p style="color:var(--mute);font-size:13px;margin:0 0 12px">يستبدل كل بيانات هذا الجوال بالبيانات الموجودة في ملف النسخة.</p>
       <input type="file" id="restoreIn" accept=".json,application/json" style="display:none">
       <button class="ghost" id="restoreBtn">♻️ اختيار ملف النسخة</button>
       <p class="err" id="restoreMsg" style="margin:10px 0 0"></p>
     </div>
-    <div class="period adm" id="pinBox">
+    <div class="period sadm" id="pinBox">
       <h3>تغيير رمز دخول الدعم الفني</h3>
       <p style="color:var(--mute);font-size:13px;margin:0 0 12px">أرقام فقط، من 4 إلى 12 خانة. يتغيّر على هذا الجوال فقط.</p>
       <input id="newAdmin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="الرمز الجديد" aria-label="الرمز الجديد">
       <p class="err" id="pinMsg" style="margin:10px 0 0"></p>
       <button class="save" id="pinSave" style="margin-top:8px;font-size:16px;padding:12px">حفظ الرمز</button>
     </div>
-    <div class="period adm" id="mailBox">
+    <div class="period sadm" id="mailBox">
       <h3>📧 إيميل الإشعارات واسترجاع الرمز</h3>
       <p style="color:var(--mute);font-size:13px;margin:0 0 12px">توصلك عليه نسخة من كل فاتورة وملف تحفظه، وطلبات مدخل البيانات، ورمز التحقق إذا نسيت رمزك. أول مرة: اضغط الزر تحت، وافتح رسالة FormSubmit في إيميلك واضغط <b dir="ltr">Activate Form</b>.</p>
       <label for="recMail">الإيميل</label>
@@ -577,7 +577,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
       <p class="err" id="mailMsg" style="margin:10px 0 0"></p>
       <button class="save" id="mailSave" style="margin-top:8px;font-size:16px;padding:12px">حفظ وإرسال رسالة التفعيل</button>
     </div>
-      <div class="period adm" id="nfcCard" style="margin-top:14px">
+      <div class="period sadm" id="nfcCard" style="margin-top:14px">
       <h3>🏷 رابط NFC</h3>
       <p class="hint" style="margin:0 0 8px">الرابط المكتوب على استيكر NFC (تفتح صفحة RAX3D للعميل):</p>
       <div class="nfcrow"><span id="nfcLinkTxt" dir="ltr"></span><button class="ghost" id="nfcLinkCp" type="button">📋 نسخ</button><button class="ghost" id="nfcLinkOp" type="button">🔗 فتح</button></div>
@@ -783,8 +783,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div class="toast" id="toast" hidden></div>
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
-<script src="js/3.js?v=214"></script>
-<script src="js/4.js?v=214"></script>
-<script src="js/5.js?v=214"></script>
+<script src="js/3.js?v=215"></script>
+<script src="js/4.js?v=215"></script>
+<script src="js/5.js?v=215"></script>
 </body>
 </html>
