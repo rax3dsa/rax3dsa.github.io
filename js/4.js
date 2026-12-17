@@ -862,6 +862,17 @@ try { const o = JSON.parse(localStorage.getItem('rax3d_distoffer') || 'null'); i
 ['dW', 'dH', 'dM', 'dQ', 'dOq', 'dOp'].forEach(id => $(id).addEventListener('input', distCalc)); $('dA').addEventListener('change', distCalc);
 distCalc();
 
+// v212: التسليم في الفاتورة (نظام التجارة الإلكترونية): الطريقة والمكان والتاريخ المتوقع (الافتراضي بعد 7 أيام) ورسوم التوصيل كسطر مستقل
+const DLV_HOME = 'استلام مباشر، الدمام', DLV_FEE = 25;
+const dlvPlus = (d, n) => { const t = Date.parse(String(d || todayStr()) + 'T00:00:00Z'); return isNaN(t) ? '' : new Date(t + n * 864e5).toISOString().slice(0, 10); };
+function dlvSync(reset) {
+  const del = $('dlvM').value === 'delivery'; $('dlvFW').hidden = !del;
+  if (reset || !$('dlvD').value) $('dlvD').value = dlvPlus(todayStr(), 7);
+  if (del) { if ($('dlvP').value === DLV_HOME) $('dlvP').value = ''; $('dlvP').placeholder = 'المدينة والحي'; if ($('dlvF').value === '') $('dlvF').value = DLV_FEE; }
+  else { $('dlvP').value = DLV_HOME; $('dlvP').placeholder = ''; $('dlvF').value = ''; }
+}
+function dlvReset() { $('dlvM').value = 'pickup'; $('dlvP').value = DLV_HOME; $('dlvF').value = ''; dlvSync(true); }
+$('dlvM').addEventListener('change', () => dlvSync(false)); dlvReset();
 $('saveBtn').onclick = () => {
   $('err').textContent = '';
   const valid = items.filter(it => +it.w > 0);
@@ -886,14 +897,14 @@ $('saveBtn').onclick = () => {
       if (pinError(err)) return;
       $('err').textContent = 'لم تُحفظ الفاتورة: ' + (err.message || err);
     })
-    .saveFromApp({ client: $('client').value, phone: $('phone').value, pay: $('payM').value, items: valid, code: ORDER && ORDER.o && ORDER.o.ref || '', num: ORDER && ORDER.o && ORDER.o.num || 0 }, PIN);
+    .saveFromApp({ client: $('client').value, phone: $('phone').value, pay: $('payM').value, mode: $('dlvM').value, place: $('dlvP').value, dlvDate: $('dlvD').value, ship: $('dlvM').value === 'delivery' ? $('dlvF').value : 0, items: valid, code: ORDER && ORDER.o && ORDER.o.ref || '', num: ORDER && ORDER.o && ORDER.o.num || 0 }, PIN);
 };
 let lastNum = null, lastWa = null;
 $('doneWa').onclick = () => { if (!lastWa) return; window.open('https://wa.me/' + lastWa.ph + '?text=' + encodeURIComponent(lastWa.txt), '_blank'); toast('فتحنا محادثة العميل والرسالة جاهزة: اضغط إرسال. لإرفاق ملف الفاتورة اضغط «الفاتورة PDF» واختر واتساب'); };
 $('doneSave').onclick = () => { $('done').classList.remove('on'); if (lastNum !== null) savePdf(lastNum); };
 $('doneNew').onclick = () => $('done').classList.remove('on');
 
-function resetForm() { ORDER = null; if ($('ptsHint')) $('ptsHint').textContent = '⭐ نقاط الولاء تظهر هنا'; $('client').value = ''; $('phone').value = ''; if ($('payM')) $('payM').value = ''; items = [newItem()]; renderItems(); }
+function resetForm() { ORDER = null; if ($('ptsHint')) $('ptsHint').textContent = '⭐ نقاط الولاء تظهر هنا'; $('client').value = ''; $('phone').value = ''; if ($('payM')) $('payM').value = ''; dlvReset(); items = [newItem()]; renderItems(); }
 
 const pts = r => isLive(r) && normPhone(r.phone).length >= 9 ? Math.floor(+r.total || 0) : 0;   // نقاط الفاتورة: ريال = نقطة (للفواتير اللي فيها جوال)
 function loyaltyCard() {   // ترتيب العملاء حسب رصيد نقاط الولاء

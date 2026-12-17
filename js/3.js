@@ -1,4 +1,4 @@
-const APP_VERSION = '211';   // v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
+const APP_VERSION = '213';   // v213: تاريخ ومكان وطريقة التسليم تتعدّل من تبويب الطلبات (لطلبات المتجر وغيرها)، والفواتير القديمة بلا بيانات تسليم ما تطلع بقيم تقديرية. v212: الفاتورة حسب نظام التجارة الإلكترونية: طريقة التسليم ومكانه وتاريخه المتوقع، رسوم التوصيل سطر مستقل، مهلة العيب والإرجاع 7 أيام، والمدينة (الدمام). v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
 const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
@@ -171,9 +171,26 @@ function toggleAddon(it, name) {
 const PAYS = ['bank', 'cod', 'cash', 'online', 'paid'];
 // طريقة الدفع على الفاتورة: المحددة يدويًا، وإلا من نوع الطلب (طلب المتجر: دفع عند الاستلام أو إلكتروني)
 function payInfo(r) {
-  const k = r.pay || (r.cod ? 'cod' : r.online ? 'online' : ''); if (!k) return null; const total = Math.round((+r.total || 0) * 100) / 100;
+  const k = r.pay || (r.cod ? 'cod' : r.online ? 'online' : ''); if (!k) return null; const total = Math.round(((+r.total || 0) + Math.max(0, +r.ship || 0)) * 100) / 100;
   return { bank: { t: 'طريقة الدفع: تحويل بنكي', s: 'بعد التحويل أرسل صورة الإيصال لتأكيد الطلب' }, cod: { t: 'طريقة الدفع: الدفع عند الاستلام', s: 'المطلوب دفعه عند الاستلام: ' + total + ' ر.س' },
            cash: { t: 'طريقة الدفع: نقدًا ✓ مدفوعة', s: '' }, online: { t: 'طريقة الدفع: دفع إلكتروني ✓ مدفوعة', s: '' }, paid: { t: 'طريقة الدفع: ✓ مدفوعة', s: '' } }[k];
+}
+// v212: بيانات التسليم في الفاتورة (نظام التجارة الإلكترونية: تاريخ التسليم ومكانه، ورسوم التوصيل مستقلة)
+const DLV_CITY = 'الدمام';
+function dlvOf(d) {   // من نموذج الفاتورة
+  const mode = d.mode === 'delivery' ? 'delivery' : 'pickup', fee = mode === 'delivery' ? Math.max(0, Math.round((+d.ship || 0) * 100) / 100) : 0;
+  const o = { mode, place: String(d.place || '').trim().slice(0, 120) || (mode === 'pickup' ? 'استلام مباشر، ' + DLV_CITY : '') };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(d.dlvDate || ''))) o.dlvDate = d.dlvDate;
+  if (fee > 0) o.ship = fee;
+  if (!o.place) delete o.place;
+  return o;
+}
+function dlvInfo(r) {   // v213: بيانات التسليم من الفاتورة نفسها فقط، بلا قيم تقديرية. الناقص يبقى فاضيًا ويتعدّل من تبويب «الطلبات»
+  const mode = r.mode || (r.online ? (r.cod ? 'pickup' : Number(r.ship) > 0 ? 'delivery' : '') : '');
+  const place = String(r.place || (r.pickupAt === 'ريمدي' ? 'فرع ريمدي، ' + DLV_CITY : r.online && mode === 'pickup' ? 'استلام مباشر، ' + DLV_CITY : '')).trim();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.dlvDate || '')) ? r.dlvDate : '';
+  const label = mode === 'delivery' ? 'توصيل' : mode === 'pickup' ? (r.pickupAt === 'ريمدي (جزئي)' ? 'استلام (قطع ريمدي من فرعه) + ' + (r.mode === 'delivery' ? 'توصيل' : 'استلام') : 'استلام') : '';
+  return { mode, label, place, date };
 }
 const DEP_PCT = 25;
 const depositFor = (items, total) => { const its = (items || []).filter(i => i && !i.gift && +i.q > 0); return its.some(isBulk) && total > 0 ? Math.ceil(total * DEP_PCT / 100 - 1e-9) : 0; };
@@ -680,6 +697,7 @@ const API = {
       desc: lines.map(l => withColor(l) + ' (' + l.q + ')').join(' ، '), qty: lines.reduce((a, l) => a + l.q, 0),
       disc: R2(lines.reduce((a, l) => a + l.disc, 0)), total: R2(lines.reduce((a, l) => a + l.total, 0)),
       profit: R2(lines.reduce((a, l) => a + l.profit, 0)), sugg: R2(lines.reduce((a, l) => a + l.sugg, 0)),
+      ...dlvOf(data),
       sub: R2(lines.reduce((a, l) => a + l.line, 0)), items: lines.map(l => Object.assign({ desc: l.desc, color: l.color, q: l.q, unit: l.unit, line: l.line, cost: l.cost, w: l.w, h: l.h, m: l.m, sec: l.sec, type: l.type, auto: l.auto, dp: l.dp }, l.acc > 0 ? { acc: l.acc } : {}, l.an ? { an: l.an } : {}))
     };
     try {   // هدية مفاجأة عند ترقية العميل لمستوى أعلى (تذكير للمالك؛ الهدية نفسها بقراره)
@@ -975,6 +993,21 @@ const API = {
     r.stage = Math.max(0, Math.min(4, Math.floor(+d.stage) || 0));
     saveDb(db); publishPointsSoon(); if (r.online) ordSetStage(Number(r.num), r.stage).catch(() => {}); return { ok: true, stage: r.stage };
   },
+  async setDelivery(d) {   // v213: تعديل بيانات التسليم (الطريقة، المكان، التاريخ المتوقع) من تبويب الطلبات: الدعم الفني فقط. ما يغيّر أي مبلغ
+    const db = loadDb(); if (db.role !== 'admin') throw new Error('NOT_ADMIN');
+    const mode = d.mode === 'delivery' || d.mode === 'pickup' ? d.mode : '', place = String(d.place || '').trim().slice(0, 120), date = /^\d{4}-\d{2}-\d{2}$/.test(String(d.dlvDate || '')) ? d.dlvDate : '';
+    const put = x => { if (mode) x.mode = mode; else if (!x.online) delete x.mode; if (place) x.place = place; else delete x.place; if (date) x.dlvDate = date; else delete x.dlvDate; };
+    const r = d.key ? db.log.find(x => rk(x) === d.key) : null, num = Number(d.num) || (r ? Number(r.num) : 0);
+    if (r) { put(r); saveDb(db); }
+    const online = r ? !!r.online : !!d.pend, sync = getSync();
+    if (online && sync && num) {   // طلب المتجر: نفس التعديل في الملف المشترك عشان يوصل لجوال مدخل البيانات وللفاتورة لو ما انستلمت بعد
+      try { await updateJson(sync, 'partner_log.json', [], arr => { if (!Array.isArray(arr)) return undefined; const x = arr.find(y => y && y.online && Number(y.num) === num); if (!x) return undefined; put(x); return arr; }, 'تعديل التسليم ORD-' + num); }
+      catch (e) { if (!r) throw e; }
+    } else if (!r) throw new Error(online ? 'المزامنة غير مفعّلة على هذا الجوال' : 'الفاتورة غير موجودة');
+    if (!r) { const o = ORD.find(x => ordNum(x) === num); if (o) put(o); }
+    else if (typeof DATA !== 'undefined' && DATA && DATA.log) { const m = DATA.log.find(x => rk(x) === d.key); if (m && m !== r) put(m); }   // نسخة الشاشة الحالية
+    return { ok: true };
+  },
   async markInvoice(d) {   // v99: علامتا الدعم الفني (دفع العميل / أُدخل للحساب) — للتتبع فقط، لا تدخل في أي حساب أو توزيع
     const db = loadDb(); if (db.role !== 'admin') throw new Error('NOT_ADMIN');
     const r = db.log.find(x => rk(x) === d.key); if (!r) throw new Error('الفاتورة غير موجودة');
@@ -1200,6 +1233,8 @@ function ordCard(r, bal) {
   const wa = live && (r.online || ordWaPhone(r.phone));
   const prn = PRINTERS.length > 1 && !pend ? `<label>🖨 الطابعة <select data-prn data-key="${K}"><option value="">غير محدد</option>${PRINTERS.map(p => `<option${r.printer === p ? ' selected' : ''}>${p}</option>`).join('')}</select></label>` : '';
   const marks = pend ? '' : `<label><input type="checkbox" data-mk="paid" data-key="${K}"${r.paid ? ' checked' : ''}> 💰 دفع العميل</label><label><input type="checkbox" data-mk="acct" data-key="${K}"${r.acct ? ' checked' : ''}> 🏦 أُدخل للحساب</label>` + (live ? `<label><input type="checkbox" data-mk="remsp" data-key="${K}"${r.src === 'REMEDY' ? ' checked' : ''}${r.src === 'REMEDY' && !r.spc ? ' disabled' : ''}> 🤝 طلب خاص من ريمدي (بند 2.5)</label>` : '');
+  const dv = dlvInfo(r);   // v213: بيانات التسليم قابلة للتعديل (الدعم الفني)
+  const dlvEd = live ? `<div class="dlvEd" data-dlvw="${K}" data-num="${N}"${pend ? ' data-pend="1"' : ''}><b>🚚 التسليم</b> <select data-dlvf="mode"><option value=""${dv.mode ? '' : ' selected'}>غير محدد</option><option value="pickup"${dv.mode === 'pickup' ? ' selected' : ''}>استلام</option><option value="delivery"${dv.mode === 'delivery' ? ' selected' : ''}>توصيل</option></select> <label>📅 التاريخ المتوقع <input type="date" data-dlvf="date" value="${esc(dv.date)}"></label> <label>📍 المكان <input type="text" data-dlvf="place" maxlength="120" value="${esc(dv.place)}" placeholder="المدينة والحي"></label> <button type="button" class="pdf" data-dlvsave>حفظ التسليم</button></div>` : '';
   const gift = live && r.gift ? `<label><input type="checkbox" data-mk="giftdone" data-key="${K}"${r.giftdone ? ' checked' : ''}> 🎁 هدية مفاجأة (وصل العميل للمستوى ${esc(r.gift)}) تم تسليمها</label>` : '';
   return `<div class="row"${loss ? ' style="border-color:var(--bad)"' : ''}>
     <div class="row-h"><b>${esc(r.client || 'بدون اسم')}</b><span class="amt"${!live ? ' style="text-decoration:line-through;opacity:.55"' : ''}>${fmt(Number(r.total) || 0)} ريال</span></div>
@@ -1209,7 +1244,7 @@ function ordCard(r, bal) {
     ${pay ? `<div class="hint" style="margin:6px 0 0">${pay}</div>` : ''}
     ${live ? `<div class="ostp${st === 4 ? ' done' : ''}"><span class="bar5">${[0, 1, 2, 3, 4].map(i => `<i${i <= st ? ' class="on"' : ''}></i>`).join('')}</span><span>${esc(STAGES[st])}</span></div>` : ''}
     <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${wa && !pend && rvItems(r).length ? `<button type="button" class="pdf" data-orv="${N}">⭐ اطلب تقييم المنتج</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button>${isRem(r) && !pend ? `<button class="pdf adm" data-dli="${K}">🧾 الفاتورة الداخلية</button>` : ''}</div>
-    ${live ? `<div class="mk"><label class="ostg">📦 مرحلة الطلب (للعميل في المتجر) <select data-stg data-key="${K}" data-num="${N}">${STAGES.map((n, i) => `<option value="${i}"${st === i ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div><div class="adm mk">${prn}${marks}${gift}</div>` : ''}
+    ${live ? `<div class="mk"><label class="ostg">📦 مرحلة الطلب (للعميل في المتجر) <select data-stg data-key="${K}" data-num="${N}">${STAGES.map((n, i) => `<option value="${i}"${st === i ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div><div class="adm mk">${prn}${marks}${gift}</div><div class="adm mk">${dlvEd}</div>` : ''}
   </div>`;
 }
 // ===== كشف ريمدي (المالك 12-01): طلبات المتجر القادمة من رابط/QR ريمدي (src = REMEDY) =====
@@ -1631,6 +1666,14 @@ document.getElementById('ordList').addEventListener('click', e => {
       .withFailureHandler(er => { mk.checked = !on; toast('تعذّر الحفظ: ' + ((er && er.message) || er)); }).markInvoice({ key: key, field: field, on: on });
     return;
   }
+  const dsv = e.target.closest('[data-dlvsave]'); if (dsv) {
+    const w = dsv.closest('[data-dlvw]'), g = f => (w.querySelector('[data-dlvf="' + f + '"]') || {}).value || '';
+    const arg = { key: w.dataset.pend ? '' : w.dataset.dlvw, num: +w.dataset.num, pend: !!w.dataset.pend, mode: g('mode'), dlvDate: g('date'), place: g('place') };
+    dsv.disabled = true;
+    google.script.run.withSuccessHandler(() => { dsv.disabled = false; toast('تم حفظ التسليم ORD-' + arg.num); try { ordRender(); } catch (x) {} })
+      .withFailureHandler(er => { dsv.disabled = false; toast('تعذّر الحفظ: ' + ((er && er.message) || er)); }).setDelivery(arg);
+    return;
+  }
   const qb = e.target.closest('[data-qr]'); if (qb) {
     const r = DATA.log.find(x => rk(x) === qb.dataset.qr); if (!r) return;
     drawLabel(r).then(cv => cv.toBlob(bl => { if (!bl) { toast('تعذّر إنشاء الملصق'); return; } shareBlob(bl, 'ملصق-ORD-' + r.num + '.png').catch(er => toast('تعذّر الحفظ: ' + ((er && er.message) || er))); }, 'image/png'));
@@ -1822,6 +1865,14 @@ function drawInvoice(r, logo) {
   box(M, y, R - lab - M, rh, CREAM); txt(r.client || '', R - lab - 14, y + rh / 2, { max: R - lab - M - 30 });
   y += rh; box(R - lab, y, lab, rh, '#F1ECE0'); txt('رقم الجوال', R - 14, y + rh / 2, { w: 700 });
   box(M, y, R - lab - M, rh, CREAM); txt(r.phone || '', R - lab - 14, y + rh / 2, { ltr: true, a: 'right' });
+  { const dv = dlvInfo(r);   // v212: التسليم (نظام التجارة الإلكترونية). v213: فاتورة قديمة بلا أي بيانات تسليم تطلع بدون الصفين
+    if (dv.mode || dv.place || dv.date) {
+    y += rh; box(R - lab, y, lab, rh, '#F1ECE0'); txt('طريقة التسليم', R - 14, y + rh / 2, { w: 700 });
+    box(W / 2, y, R - lab - W / 2, rh); txt(dv.label, R - lab - 14, y + rh / 2, { max: R - lab - W / 2 - 28 });
+    box(W / 2 - lab, y, lab, rh, '#F1ECE0'); txt('التسليم المتوقع', W / 2 - 14, y + rh / 2, { w: 700, s: 22 });
+    box(M, y, W / 2 - lab - M, rh); txt(dv.date, M + (W / 2 - lab - M) / 2, y + rh / 2, { a: 'center', ltr: true, s: 26 });
+    y += rh; box(R - lab, y, lab, rh, '#F1ECE0'); txt('مكان التسليم', R - 14, y + rh / 2, { w: 700 });
+    box(M, y, R - lab - M, rh); txt(dv.place, R - lab - 14, y + rh / 2, { max: R - lab - M - 30 }); } }
   // جدول القطع: # | الوصف | العدد | سعر الوحدة | الإجمالي (من اليمين)
   y += rh + 50;
   const cols = [80, 520, 130, 175, 175], heads = ['#', 'وصف القطعة', 'العدد', 'سعر الوحدة', 'الإجمالي'];
@@ -1848,7 +1899,7 @@ function drawInvoice(r, logo) {
   // المجاميع (يسار) + ملاحظات (يمين)
   y += 40; const tw = 420, tl = 210;
   const shp = Math.max(0, Number(r.ship) || 0);   // 201: رسوم التوصيل التي دفعها العميل في المتجر (لا تدخل في المبيعات والأرباح)
-  const rows = [['المجموع', money(r.sub || (r.total + r.disc)), '#F1ECE0'], ['الخصومات', money(r.disc), '#F1ECE0']].concat(shp > 0 ? [['التوصيل', money(shp), '#F1ECE0']] : [], [['المجموع النهائي', money(R2((Number(r.total) || 0) + shp)), '#111']]);
+  const rows = [['المجموع', money(r.sub || (r.total + r.disc)), '#F1ECE0'], ['الخصومات', money(r.disc), '#F1ECE0']].concat(shp > 0 || dlvInfo(r).mode === 'delivery' ? [['رسوم التوصيل', shp > 0 ? money(shp) : 'مجاني', '#F1ECE0']] : [], [['المجموع النهائي', money(R2((Number(r.total) || 0) + shp)), '#111']]);
   box(M + tw + 20, y, R - M - tw - 20, rh * rows.length); txt('ملاحظات:', R - 14, y + 26, { c: '#999', s: 21 });
   const lp = r.phone ? loyalty(r.phone, r) : null;
   if (lp) { txt('⭐ نقاط الولاء من هذي الفاتورة: \u2066+' + lp.earned + '\u2069', R - 14, y + 72, { w: 700, s: 24, c: GOLD }); txt('رصيدك الحالي: ' + lp.balance + ' نقطة', R - 14, y + 112, { s: 23 }); }
@@ -1882,10 +1933,10 @@ function drawInvoice(r, logo) {
   }
   // سياسة الاستبدال والاسترجاع (تنطبع على كل فاتورة)
   const POLICY = [
-    'إذا وصلتك القطعة مكسورة، أو فيها عيب طباعة، أو تختلف عن طلبك في اللون أو المقاس، راسلنا خلال 3 أيام من الاستلام مع صورة، ونعيد طباعتها أو نستبدلها مجاناً.',
-    'لأن القطع تنصنع لك خصيصاً، ما نقبل الإرجاع بسبب تغيير الرأي بعد بدء الطباعة.',
+    'إذا وصلتك القطعة مكسورة، أو فيها عيب طباعة، أو تختلف عن طلبك في اللون أو المقاس، راسلنا خلال 7 أيام من الاستلام مع صورة، ونعيد طباعتها أو نستبدلها مجاناً ونتحمل الشحن.',
+    'القطع الجاهزة من المتجر تقدر ترجعها خلال 7 أيام من الاستلام إذا ما استُخدمت وبحالتها الأصلية، ونرد المبلغ لنفس وسيلة الدفع، وشحن الإرجاع عليك.',
+    'القطع المخصّصة (اسم أو عبارة أو مقاس معدّل أو طلب خاص أو ملف ترسله) ما تُرجع إلا إذا فيها عيب.',
     'تقدر تلغي طلبك مجاناً قبل ما نبدأ الطباعة.',
-    'القطع المخصصة (اسم أو عبارة أو مقاس معدّل) تُستبدل فقط إذا فيها عيب.',
     'الفرق البسيط في درجة اللون أو ظهور خطوط الطبقات طبيعي في الطباعة ثلاثية الأبعاد، وما يُعتبر عيب.'
   ];
   {
@@ -1905,7 +1956,8 @@ function drawInvoice(r, logo) {
       let ly = top + 70;
       lay.blocks.forEach(b => { b.forEach((ln, k) => { if (k === 0) txt('•', R - 20, ly, { s: lay.sz, c: GOLD, w: 700 }); txt(ln, R - 44, ly, { s: lay.sz, c: '#333' }); ly += lay.lh; }); ly += 6; });
     } else {
-      txt('الاستبدال والاسترجاع: للعيوب خلال 3 أيام من الاستلام وتطبق سياسة الاستبدال والاسترجاع، راجع التفاصيل بالموقع rax3d.com', W / 2, y + 45, { a: 'center', s: 20, c: '#444', max: W - 2 * M });
+      txt('الاستبدال والاسترجاع: العيوب خلال 7 أيام من الاستلام، والقطع الجاهزة غير المستخدمة تُرجع خلال 7 أيام (عدا المخصّصة)', W / 2, y + 34, { a: 'center', s: 20, c: '#444', max: W - 2 * M });
+      if (pfy - 20 - (y + 34) > 50) txt('التفاصيل كاملة في سياسة الاستبدال والاسترجاع بالموقع rax3d.com', W / 2, y + 64, { a: 'center', s: 19, c: '#666', max: W - 2 * M });
     }
   }
   // الفوتر
@@ -1916,7 +1968,7 @@ function drawInvoice(r, logo) {
   txt('شكراً لتعاملكم مع RAX3D', fx, fy + 50, { a: 'center', s: 30, w: 700, c: GOLD });
   txt('WhatsApp: ' + WA_DISP + '   |   Email: rax3d.sa@hotmail.com', fx, fy + 93, { a: 'center', ltr: true, s: 24, w: 700, c: '#222' });
   txt('Instagram: @rax3d.sa   |   TikTok: @rax3d.sa   |   Snapchat: @rax3d.sa', fx, fy + 125, { a: 'center', ltr: true, s: 20, c: '#444' });
-  txt('رقم وثيقة العمل الحر: \u2066' + FL_NO + '\u2069', fx, fy + 160, { a: 'center', s: 23, c: '#444' });
+  txt('رقم وثيقة العمل الحر: \u2066' + FL_NO + '\u2069' + '  ·  الدمام، المملكة العربية السعودية', fx, fy + 160, { a: 'center', s: 22, c: '#444' });
   c.fillStyle = '#111'; c.fillRect(M, fy + 185, W - 2 * M, 14);
   return cv;
 }
