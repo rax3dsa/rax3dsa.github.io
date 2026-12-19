@@ -1611,30 +1611,44 @@ document.getElementById('remQrBtn').onclick = () => { const u = nfcUrls().rem, c
 // ===== v217 (المالك 12-19): ملف 3MF للقطعة المشتراة من المتجر — تحميل مباشر، مو طباعة =====
 // القطع: من ملف الطلب online/ORD-n.json (أكواد السلة) + كود القطعة في الفاتورة + اسم القطعة في كتالوج المتجر.
 // الزر يبقى مخفي إلا إذا فيه ملف 3MF مسجّل للقطعة في المستودع الخاص (files/<كود>.json). الملف يمر عبر السيرفر بجلسة الرقم السري.
-const O3MF = {}, O3R = {};
-async function ordPieceFiles(r) {
+const O3MF = {}, O3R = {}, O3ADD = /^(dgift|dflowers|dflowersa|dletters)$/;
+async function ordPieceFiles(r) {   // {f: قطع لها ملف 3MF, x: أسماء قطع الطلب اللي ما لها ملف}
   const n = String(r.num); if (O3MF[n]) return O3MF[n];
-  const sync = getSync(); if (!sync) return [];
-  const ids = new Set((r.items || []).map(i => i.pid).filter(Boolean)); let ok = true;
-  if (r.online || r._pending) try { const o = (await readJson(sync, 'online/ORD-' + n + '.json', null)).data; (o && Array.isArray(o.cart) ? o.cart : []).forEach(c => { if (c && c.id) ids.add(String(c.id)); }); } catch (e) { ok = false; }
-  if (typeof catalog === 'function') try {   // قطع أُضيفت للفاتورة يدويًا بعد الطلب: بالاسم المطابق لاسمها في المتجر
-    const cat = (await catalog()).items || {};
-    (r.items || []).forEach(i => { const d = pcNorm(i.desc); if (!d) return; for (const k in cat) { const c = pcNorm(cat[k] && cat[k].n); if (c && (d === c || d.startsWith(c + ' '))) ids.add(k); } });
-  } catch (e) {}
-  const l = (await Promise.all([...ids].map(id => pieceInfo(id).then(i => i && /\.3mf$/i.test(String(i.file || '')) ? Object.assign({}, i, { id: id }) : null)))).filter(Boolean);
-  if (ok) O3MF[n] = l; return l;
+  const sync = getSync(); if (!sync) return { f: [], x: [] };
+  const ids = new Set((r.items || []).map(i => i.pid).filter(Boolean)); let ok = true, cart = false, cat = {};
+  if (r.online || r._pending) try { const o = (await readJson(sync, 'online/ORD-' + n + '.json', null)).data; (o && Array.isArray(o.cart) ? o.cart : []).forEach(c => { if (c && c.id) { ids.add(String(c.id)); cart = true; } }); } catch (e) { ok = false; }
+  if (typeof catalog === 'function') try { cat = (await catalog()).items || {}; } catch (e) {}
+  const x = [];
+  (r.items || []).forEach(i => {   // قطع أُضيفت للفاتورة يدويًا بعد الطلب: بالاسم المطابق لاسمها في المتجر
+    if (i.pid) return; const d = pcNorm(i.desc); if (!d) return; let hit = false;
+    for (const k in cat) { const c = pcNorm(cat[k] && cat[k].n); if (c && (d === c || d.startsWith(c + ' '))) { ids.add(k); hit = true; } }
+    if (!hit && (/^طلب خاص/.test(d) || !cart)) x.push(String(i.desc).trim());   // قطعة خاصة أو اسم غير موجود بالمتجر
+  });
+  const f = [];
+  (await Promise.all([...ids].filter(id => !O3ADD.test(id)).map(id => pieceInfo(id).then(i => ({ id, i }))))).forEach(({ id, i }) => {
+    if (i && /\.3mf$/i.test(String(i.file || ''))) f.push(Object.assign({}, i, { id: id }));
+    else x.push((cat[id] && cat[id].n) || (i && i.name) || id);
+  });
+  const res = { f, x: [...new Set(x)] }; if (ok) O3MF[n] = res; return res;
 }
 function ordFilesScan() {
   if (!getSync()) return;
   document.querySelectorAll('#ordList [data-o3mf][hidden]').forEach(b => {
     const r = O3R[b.dataset.o3mf]; if (!r) return;
-    ordPieceFiles(r).then(l => { if (!l.length || !b.isConnected) return; b.hidden = false; if (l.length > 1) b.textContent = '⬇️ تحميل ملفات 3MF (' + l.length + ')'; }).catch(() => {});
+    ordPieceFiles(r).then(({ f, x }) => {
+      if ((!f.length && !x.length) || !b.isConnected) return; b.hidden = false;
+      if (!f.length) { b.disabled = true; b.textContent = '⬇️ تحميل ملف 3MF: لا يوجد ملف لها'; }
+      else if (f.length > 1) b.textContent = '⬇️ تحميل ملفات 3MF (' + f.length + ')';
+      if (x.length) { const s = document.createElement('small'); s.className = 'o3n'; s.style.cssText = 'display:block;width:100%;color:var(--mute)'; s.textContent = '🚫 لا يوجد ملف 3MF لها: ' + x.join('، '); b.after(s); }
+    }).catch(() => {});
   });
 }
 function ordFilesOpen(n) {
-  const l = O3MF[n] || []; if (!l.length) return;
-  if (l.length === 1) { downloadPiece(l[0].id); return; }
-  document.getElementById('pcSheet').classList.add('on'); document.getElementById('pcSearch').hidden = true; document.getElementById('pcAll').hidden = true; pcRender(l);
+  const { f = [], x = [] } = O3MF[n] || {}; if (!f.length) return;
+  if (f.length === 1 && !x.length) { downloadPiece(f[0].id); return; }
+  document.getElementById('pcSheet').classList.add('on'); document.getElementById('pcSearch').hidden = true; document.getElementById('pcAll').hidden = true; pcRender(f);
+  const box = document.getElementById('pcList');
+  x.forEach(t => { const d = document.createElement('button'); d.type = 'button'; d.className = 'add'; d.disabled = true; d.style.cssText = 'text-align:right;opacity:.6'; d.textContent = '🚫 ' + t + ': لا يوجد ملف لها'; box.appendChild(d); });
 }
 function ordRender() {
   if (typeof DATA === 'undefined' || !DATA) return;
