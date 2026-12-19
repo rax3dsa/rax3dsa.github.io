@@ -1,4 +1,4 @@
-const APP_VERSION = '216';   // v213: تاريخ ومكان وطريقة التسليم تتعدّل من تبويب الطلبات (لطلبات المتجر وغيرها)، والفواتير القديمة بلا بيانات تسليم ما تطلع بقيم تقديرية. v212: الفاتورة حسب نظام التجارة الإلكترونية: طريقة التسليم ومكانه وتاريخه المتوقع، رسوم التوصيل سطر مستقل، مهلة العيب والإرجاع 7 أيام، والمدينة (الدمام). v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
+const APP_VERSION = '217';   // v217: زر «⬇️ تحميل ملف 3MF» في بطاقة طلب المتجر (يظهر فقط إذا القطعة لها ملف 3MF في المستودع الخاص)، والتحميل مباشر بدل المشاركة/الطباعة. v213: تاريخ ومكان وطريقة التسليم تتعدّل من تبويب الطلبات (لطلبات المتجر وغيرها)، والفواتير القديمة بلا بيانات تسليم ما تطلع بقيم تقديرية. v212: الفاتورة حسب نظام التجارة الإلكترونية: طريقة التسليم ومكانه وتاريخه المتوقع، رسوم التوصيل سطر مستقل، مهلة العيب والإرجاع 7 أيام، والمدينة (الدمام). v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
 const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
@@ -1243,7 +1243,7 @@ function ordCard(r, bal) {
     <div class="meta"><span><b dir="ltr" style="color:var(--gold-t)">ORD-${N}</b> &nbsp; ${esc(r.date || '')}${r.phone ? ' &nbsp; <a href="tel:' + esc(r.phone) + '" dir="ltr">' + esc(r.phone) + '</a>' : ''}${r.code ? ' &nbsp; <span dir="ltr">' + esc(r.code) + '</span>' : ''}</span></div>
     ${pay ? `<div class="hint" style="margin:6px 0 0">${pay}</div>` : ''}
     ${live ? `<div class="ostp${st === 4 ? ' done' : ''}"><span class="bar5">${[0, 1, 2, 3, 4].map(i => `<i${i <= st ? ' class="on"' : ''}></i>`).join('')}</span><span>${esc(STAGES[st])}</span></div>` : ''}
-    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${wa && !pend && rvItems(r).length ? `<button type="button" class="pdf" data-orv="${N}">⭐ اطلب تقييم المنتج</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button>${isRem(r) && !pend ? `<button class="pdf adm" data-dli="${K}">🧾 الفاتورة الداخلية</button>` : ''}</div>
+    <div class="acts">${wa ? `<button type="button" class="pdf" data-owa="${N}">💬 أرسل الفاتورة + رابط المتابعة</button>` : ''}${wa && !pend && rvItems(r).length ? `<button type="button" class="pdf" data-orv="${N}">⭐ اطلب تقييم المنتج</button>` : ''}${live && !pend ? `<button class="pdf dl adm" data-ed="${K}">✏️ تعديل</button><button class="pdf dl pt" data-ed="${K}">✏️ تعديل السعر</button>` : ''}${pend ? '' : `<button class="pdf" data-qr="${K}">🏷️ ملصق QR</button>`}${r.online || pend || (r.items || []).some(i => i.pid) ? `<button type="button" class="pdf" data-o3mf="${N}" hidden>⬇️ تحميل ملف 3MF</button>` : ''}<button class="pdf" data-dl="1" data-num="${pend ? N : K}"${pend ? ' data-pend="1"' : ''}>📄 PDF</button>${isRem(r) && !pend ? `<button class="pdf adm" data-dli="${K}">🧾 الفاتورة الداخلية</button>` : ''}</div>
     ${live ? `<div class="mk"><label class="ostg">📦 مرحلة الطلب (للعميل في المتجر) <select data-stg data-key="${K}" data-num="${N}">${STAGES.map((n, i) => `<option value="${i}"${st === i ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div><div class="adm mk">${prn}${marks}${gift}</div><div class="adm mk">${dlvEd}</div>` : ''}
   </div>`;
 }
@@ -1608,6 +1608,48 @@ function remTabRender() {
 document.querySelector('nav button[data-tab="rem"]').addEventListener('click', () => { ordLoad().then(() => { ordRender(); remTabRender(); }); });
 document.getElementById('remToOrders').onclick = () => { ORD_REM = true; ORD_LIM = 40; document.querySelector('nav button[data-tab="orders"]').click(); };
 document.getElementById('remQrBtn').onclick = () => { const u = nfcUrls().rem, c = $('remQr'); if (!u) return toast('ضع رابط ريمدي في الإعدادات أولًا'); c.hidden = false; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 360, 360); if (!drawQr(g, u, 0, 0, 360)) { c.hidden = true; toast('تعذّر رسم الباركود'); } };
+// ===== v217 (المالك 12-19): ملف 3MF للقطعة المشتراة من المتجر — تحميل مباشر، مو طباعة =====
+// القطع: من ملف الطلب online/ORD-n.json (أكواد السلة) + كود القطعة في الفاتورة + اسم القطعة في كتالوج المتجر.
+// الزر يبقى مخفي إلا إذا فيه ملف 3MF مسجّل للقطعة في المستودع الخاص (files/<كود>.json). الملف يمر عبر السيرفر بجلسة الرقم السري.
+const O3MF = {}, O3R = {}, O3ADD = /^(dgift|dflowers|dflowersa|dletters)$/;
+async function ordPieceFiles(r) {   // {f: قطع لها ملف 3MF, x: أسماء قطع الطلب اللي ما لها ملف}
+  const n = String(r.num); if (O3MF[n]) return O3MF[n];
+  const sync = getSync(); if (!sync) return { f: [], x: [] };
+  const ids = new Set((r.items || []).map(i => i.pid).filter(Boolean)); let ok = true, cart = false, cat = {};
+  if (r.online || r._pending) try { const o = (await readJson(sync, 'online/ORD-' + n + '.json', null)).data; (o && Array.isArray(o.cart) ? o.cart : []).forEach(c => { if (c && c.id) { ids.add(String(c.id)); cart = true; } }); } catch (e) { ok = false; }
+  if (typeof catalog === 'function') try { cat = (await catalog()).items || {}; } catch (e) {}
+  const x = [];
+  (r.items || []).forEach(i => {   // قطع أُضيفت للفاتورة يدويًا بعد الطلب: بالاسم المطابق لاسمها في المتجر
+    if (i.pid) return; const d = pcNorm(i.desc); if (!d) return; let hit = false;
+    for (const k in cat) { const c = pcNorm(cat[k] && cat[k].n); if (c && (d === c || d.startsWith(c + ' '))) { ids.add(k); hit = true; } }
+    if (!hit && (/^طلب خاص/.test(d) || !cart)) x.push(String(i.desc).trim());   // قطعة خاصة أو اسم غير موجود بالمتجر
+  });
+  const f = [];
+  (await Promise.all([...ids].filter(id => !O3ADD.test(id)).map(id => pieceInfo(id).then(i => ({ id, i }))))).forEach(({ id, i }) => {
+    if (i && /\.3mf$/i.test(String(i.file || ''))) f.push(Object.assign({}, i, { id: id }));
+    else x.push((cat[id] && cat[id].n) || (i && i.name) || id);
+  });
+  const res = { f, x: [...new Set(x)] }; if (ok) O3MF[n] = res; return res;
+}
+function ordFilesScan() {
+  if (!getSync()) return;
+  document.querySelectorAll('#ordList [data-o3mf][hidden]').forEach(b => {
+    const r = O3R[b.dataset.o3mf]; if (!r) return;
+    ordPieceFiles(r).then(({ f, x }) => {
+      if ((!f.length && !x.length) || !b.isConnected) return; b.hidden = false;
+      if (!f.length) { b.disabled = true; b.textContent = '⬇️ تحميل ملف 3MF: لا يوجد ملف لها'; }
+      else if (f.length > 1) b.textContent = '⬇️ تحميل ملفات 3MF (' + f.length + ')';
+      if (x.length) { const s = document.createElement('small'); s.className = 'o3n'; s.style.cssText = 'display:block;width:100%;color:var(--mute)'; s.textContent = '🚫 لا يوجد ملف 3MF لها: ' + x.join('، '); b.after(s); }
+    }).catch(() => {});
+  });
+}
+function ordFilesOpen(n) {
+  const { f = [], x = [] } = O3MF[n] || {}; if (!f.length) return;
+  if (f.length === 1 && !x.length) { downloadPiece(f[0].id); return; }
+  document.getElementById('pcSheet').classList.add('on'); document.getElementById('pcSearch').hidden = true; document.getElementById('pcAll').hidden = true; pcRender(f);
+  const box = document.getElementById('pcList');
+  x.forEach(t => { const d = document.createElement('button'); d.type = 'button'; d.className = 'add'; d.disabled = true; d.style.cssText = 'text-align:right;opacity:.6'; d.textContent = '🚫 ' + t + ': لا يوجد ملف لها'; box.appendChild(d); });
+}
 function ordRender() {
   if (typeof DATA === 'undefined' || !DATA) return;
   try { renderAcctSum(); } catch (e) {}
@@ -1633,11 +1675,13 @@ function ordRender() {
     if (m !== cur) { cur = m; html += `<div class="ogrp"><b>${m ? esc(monthName(m)) : 'بدون تاريخ'}</b><span>${cnt[m]} طلب</span></div>`; }
     const ph = normPhone(r.phone); let bal = null;
     if (adminRole && ph.length >= 9) { if (!(ph in bals)) bals[ph] = ptsBalanceFor(ph, db); bal = bals[ph]; }
+    O3R[String(r.num)] = r;
     html += ordCard(r, bal);
   });
   document.getElementById('ordCount').innerHTML = rows.length ? `يعرض ${shown.length} من ${rows.length} طلب<span class="adm"> · المبيعات ${fmt(sale)} ريال</span>` : '';
   document.getElementById('ordList').innerHTML = rows.length ? html + (rows.length > shown.length ? `<button type="button" class="ghost" data-omore="1" style="margin-bottom:12px">عرض المزيد (${rows.length - shown.length})</button>` : '')
     : `<div class="empty">${oq ? 'ما فيه طلب برقم ORD-' + esc(oq) : q ? 'لا توجد فاتورة تطابق البحث' : ORD_FS.size ? 'لا طلبات تطابق هذه المرشّحات.' : 'لا توجد فواتير بعد. احفظ أول فاتورة من تبويب «فاتورة جديدة».'}</div>`;
+  ordFilesScan();
   const n0 = ordCounts()[0]; document.getElementById('ordersDot').hidden = !n0; document.getElementById('ordersDot').textContent = n0 || '';
 }
 async function ordSetStage(num, st) {   // يكتب المرحلة في الملف المشترك (كل من المالك ومدخل البيانات)، ولو في سجل المالك الفاتورة نفسها تتحدّث وتنعكس للعميل
@@ -1674,6 +1718,7 @@ document.getElementById('ordList').addEventListener('click', e => {
       .withFailureHandler(er => { dsv.disabled = false; toast('تعذّر الحفظ: ' + ((er && er.message) || er)); }).setDelivery(arg);
     return;
   }
+  const f3 = e.target.closest('[data-o3mf]'); if (f3) { ordFilesOpen(f3.dataset.o3mf); return; }
   const qb = e.target.closest('[data-qr]'); if (qb) {
     const r = DATA.log.find(x => rk(x) === qb.dataset.qr); if (!r) return;
     drawLabel(r).then(cv => cv.toBlob(bl => { if (!bl) { toast('تعذّر إنشاء الملصق'); return; } shareBlob(bl, 'ملصق-ORD-' + r.num + '.png').catch(er => toast('تعذّر الحفظ: ' + ((er && er.message) || er))); }, 'image/png'));
