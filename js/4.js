@@ -1323,7 +1323,7 @@ function fetchPdf(num, cb, internal) {
 let readyFile = null;
 function openFileSheet(title, msg) {
   readyFile = null; fileCaption = ''; $('filePrev').style.display = 'none'; $('fileTitle').textContent = title; $('fileMsg').textContent = msg || '';
-  const b = $('fileGo'); b.disabled = true; b.textContent = 'جاري التجهيز…'; $('fileSheet').classList.add('on');
+  const b = $('fileGo'); b.disabled = true; b.textContent = 'جاري التجهيز…'; $('fileDl').hidden = true; $('fileSheet').classList.add('on');
 }
 function fileReady(blob, name, prev) {
   readyFile = { blob, name }; const b = $('fileGo'); b.disabled = false; b.textContent = '💾 حفظ / مشاركة / طباعة';
@@ -1336,6 +1336,11 @@ $('fileGo').onclick = () => {
     .catch(e => { $('fileMsg').textContent = 'تعذّر الحفظ: ' + ((e && e.message) || e); });
 };
 $('fileClose').onclick = () => $('fileSheet').classList.remove('on');
+$('fileDl').onclick = () => {   // v217: تحميل الملف كما هو (بدون مشاركة ولا طباعة)
+  if (!readyFile) return; const a = document.createElement('a'); a.href = URL.createObjectURL(readyFile.blob); a.download = readyFile.name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  toast('⬇️ تم تحميل ' + readyFile.name);
+};
 
 function invFields(r) {
   return { 'رقم الفاتورة': r.num, 'التاريخ': r.date, 'العميل': r.client || '—', 'الجوال': r.phone || '—', 'القطع': r.desc,
@@ -1807,12 +1812,13 @@ async function downloadPiece(id) {
     const blob = new Blob([await res.arrayBuffer()], { type: 'application/octet-stream' }), name = info.fileName || (id + '.3mf');
     mailedFiles.add(name);   // ملف كبير — ما ينرسل للإيميل
     fileReady(blob, name);
-    $('fileMsg').textContent = name + ' · ⏱ ' + info.h + ' س ' + info.m + ' د · ⚖️ ' + info.weight + ' غ' + (info.settings ? ' · ' + info.settings : '');
+    $('fileGo').textContent = '📤 مشاركة / فتح في تطبيق'; $('fileDl').hidden = false;   // v217: التحميل المباشر هو الخيار الأول، والمشاركة (Bambu Handy مثلًا) ثاني
+    $('fileMsg').textContent = [name, info.h || info.m ? '⏱ ' + (info.h || 0) + ' س ' + (info.m || 0) + ' د' : '', info.weight ? '⚖️ ' + info.weight + ' غ' : '', info.settings || ''].filter(Boolean).join(' · ');
   } catch (e) { $('fileMsg').textContent = 'تعذّر التحميل: ' + ((e && e.message) || e); $('fileGo').textContent = 'غير متاح'; }
 }
 let PC_LIST = [];
 function pcRender(list) { const box = $('pcList');
-  box.innerHTML = list.length ? list.map(i => `<button class="add" type="button" data-pc="${esc(i.id)}" style="text-align:right">⬇️ ${esc(i.name)}<br><small style="color:var(--mute)">⏱ ${i.h} س ${i.m} د · ⚖️ ${i.weight} غ · ${esc(i.size || '')}</small></button>`).join('') : '<p style="color:var(--mute)">ما فيه ملف بهذا الاسم</p>'; }
+  box.innerHTML = list.length ? list.map(i => `<button class="add" type="button" data-pc="${esc(i.id)}" style="text-align:right">⬇️ ${esc(i.name)}<br><small style="color:var(--mute)">${esc([i.h || i.m ? '⏱ ' + (i.h || 0) + ' س ' + (i.m || 0) + ' د' : '', i.weight ? '⚖️ ' + i.weight + ' غ' : '', i.size || ''].filter(Boolean).join(' · '))}</small></button>`).join('') : '<p style="color:var(--mute)">ما فيه ملف بهذا الاسم</p>'; }
 function pcNorm(s) { return String(s || '').replace(/[ً-ْ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim(); }
 async function openPieces() {
   $('pcSheet').classList.add('on'); const box = $('pcList'); box.innerHTML = '<p style="color:var(--mute)">جاري التحميل…</p>';
