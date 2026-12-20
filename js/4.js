@@ -2593,7 +2593,7 @@ try {
     }
   }
 } catch (e) {}
-setTimeout(() => { try { if (loadDb().role === 'admin' && getSync() && localStorage.getItem('rax3d_pts_v') !== '3') publishPointsSoon(); } catch (e) {} }, 8000);
+setTimeout(() => { try { if (loadDb().role === 'admin' && getSync() && localStorage.getItem('rax3d_pts_v') !== '4') publishPointsSoon(); } catch (e) {} }, 8000);
 if (LR) { $('boot').textContent = ''; $('linkReset').classList.add('on'); setTimeout(() => $('lr1').focus(), 80); }
 else {
   checkUpdate();
