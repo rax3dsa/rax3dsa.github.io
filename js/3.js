@@ -199,17 +199,16 @@ function goalFor(sales, start) { let g = start || 10000; while (sales >= g) g *=
 
 // تسعير التوزيعات (50 حبة فأكثر لقطعة واحدة): تسعير خاص غير الجملة العادية. يستعمله تبويب «التوزيعات» وأسطر الفاتورة بنفس الصيغة.
 // الشرائح: [أقل كمية، هامش الربح الصافي المستهدف %]. الكلفة من إعدادات البرنامج (خامة + هدر + ماكينة) + بدل فشل + تغليف جملة.
-// إضافات التوزيعات (قرار المالك 11-19): [المعرّف، الاسم، السعر للحبة، الكلفة للحبة]. كلفة الميدالية 1 والمغناطيس 3؛ كلفة التعليقتين من المالك (2 و3). نفس الأسعار في المتجر (DIST_ADD في app.js)
-const DIST_ADD = [['m3', 'لاصق 3M (مجاني)', 0, 0], ['key', 'ميدالية', 3, 1], ['mag', 'مغناطيس', 5.5, 3], ['hand', 'تعليقة يد 20 سم', 4, 2], ['car', 'تعليقة سيارة 40 سم', 6, 3]];
-const DIST_TIERS = [[50, 25], [100, 20], [500, 15], [1000, 10]], DIST_FAIL = 5, DIST_PACK = 0.5;
-const DIST_FLOOR = [[50, 3.00], [100, 2.75], [500, 2.40], [1000, 2.10]];   // حد أدنى لسعر الحبة لكل شريحة (المالك 11-14): السعر = الأعلى بين سعر الهامش والحد الأدنى
+// إضافات التوزيعات (قرار المالك 12-21): [المعرّف، الاسم، (غير مستخدم)، كلفة الحبة]. الإضافة الأولى مجانية والعميل يختار أي واحدة، وكل إضافة بعدها +DIST_EXTRA للحبة. كلفة الميدالية 1 والمغناطيس 3 والتعليقتان 2 و3 (من المالك). نفس القاعدة في المتجر (app.js)
+const DIST_ADD = [['m3', 'لاصق 3M', 0, 0], ['key', 'ميدالية', 0, 1], ['mag', 'مغناطيس', 0, 3], ['hand', 'تعليقة يد 20 سم', 0, 2], ['car', 'تعليقة سيارة 40 سم', 0, 3]], DIST_EXTRA = 2;
+const DIST_TIERS = [[50], [100], [500], [1000]], DIST_FAIL = 5, DIST_PACK = 0.5, DIST_ADDREF = 1, DIST_MINP = 0.5;   // 12-21: لا هوامش شرائح؛ السعر النهائي = أقل سعر: يترك ربحًا صافيًا DIST_MINP للحبة بعد الرسوم وبعد كلفة إضافة افتراضية DIST_ADDREF
 function distUnit(cfg, w, hrs, q, acc, fail, pack) {
   fail = fail == null ? DIST_FAIL : fail; pack = pack == null ? DIST_PACK : pack;
-  let m = null; DIST_TIERS.forEach(x => { if (q >= x[0]) m = x[1]; }); if (m === null) return null;
+  if (!DIST_TIERS.some(x => q >= x[0])) return null;
   const mat = w * cfg.spool / cfg.spoolW * (1 + cfg.waste), mach = hrs * cfg.run, cost = (mat + mach) * (1 + fail / 100) + pack + (acc || 0);
   const fee = (cfg.payFee || 0) / 100, fix = cfg.payFix || 0;
-  const raw = R2(Math.ceil(((cost + fix / q) / (1 - fee - m / 100)) / 0.05 - 1e-9) * 0.05); let flr = 0; DIST_FLOOR.forEach(x => { if (q >= x[0]) flr = x[1]; });
-  return { m, mat, mach, cost, price: Math.max(raw, flr), floored: flr > raw, raw };
+  const raw = R2(Math.ceil(((cost + DIST_ADDREF + DIST_MINP + fix / q) / (1 - fee)) / 0.05 - 1e-9) * 0.05);   // أقل سعر نهائي بلا تفاوض
+  return { m: null, mat, mach, cost, price: raw, floored: false, raw };
 }
 // v120: ربط السعر المقترح بأسعار الموقع (rax3d.com): المصدر الوحيد = جدول PRICE في صفحة المتجر + أسماء القطع من catalog.json. نسخة محلية تتجدد كل ساعة؛ بدونها تبقى الحاسبة بصيغة الوزن كما هي.
 const SITEP_KEY = 'rax3d_sitep';
@@ -230,11 +229,8 @@ async function loadSitePrices(force) {
   } catch (e) {}
 }
 setTimeout(loadSitePrices, 1500);
-// عرض خاص (المالك 11-21): البطة الكول من 100 حتى 499 حبة = 2.50 للحبة (250 للمئة) — مثل الموقع (كان 2.99 وأُلغي 11-20 لأن العادي صار 2.75). أي قطعة غيرها لا تتأثر.
-function distOffer(it, q, dh) {
-  if (!dh || q < 100 || q >= 500 || !/البطة الكول/.test(String(it.desc || ''))) return dh;
-  return dh.price > 2.50 ? Object.assign({}, dh, { price: 2.50, floored: false, offer: true }) : dh;
-}
+// 12-21: أُلغي عرض البطة الكول (2.50)؛ الأسعار النهائية هي أقل سعر في الموقع.
+function distOffer(it, q, dh) { return dh; }
 function calcLocal(S, it) {
   const w = +it.w || 0, q = +it.q || 1, acc = Math.max(0, +it.acc || 0);   // acc: قطع إضافية للحبة (طقم LED، ميكانيزم ساعة...) تنضاف بسعرها بدون مضاعف
   const dh = distOffer(it, q, w > 0 && it.type !== 'مجموعة' && q >= DIST_TIERS[0][0] ? distUnit(S, w, (+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600, q, acc) : null);   // 50 حبة فأكثر ← صيغة التوزيعات

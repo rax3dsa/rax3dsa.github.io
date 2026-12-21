@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://formsubmit.co https://rax3d.com https://rax3d-pay.rax3d.workers.dev; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RAX3D</title>
-<!-- const APP_VERSION = '220' -->
+<!-- const APP_VERSION = '221' -->
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,14 +13,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#1e1c18">
 <script src="qr.min.js"></script>
-<script src="js/0.js?v=220"></script>
-<script src="js/1.js?v=220"></script>
-<script src="js/2.js?v=220"></script>
+<script src="js/0.js?v=221"></script>
+<script src="js/1.js?v=221"></script>
+<script src="js/2.js?v=221"></script>
 <meta name="referrer" content="no-referrer">
-<link rel="apple-touch-icon" href="icon.png?v=220">
-<link rel="icon" href="icon.png?v=220">
+<link rel="apple-touch-icon" href="icon.png?v=221">
+<link rel="icon" href="icon.png?v=221">
 <link rel="manifest" href="manifest.json">
-<link href="fonts/fonts.css?v=220" rel="stylesheet">
+<link href="fonts/fonts.css?v=221" rel="stylesheet">
 <style>
 :root{
   color-scheme:dark;
@@ -461,11 +461,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
     </div>
     <label for="dQ" style="margin-top:8px">عدد التوزيعات</label>
     <input id="dQ" type="number" inputmode="numeric" min="1" step="1" placeholder="مثال: 200" autocomplete="off">
-    <label for="dA" style="margin-top:8px">الإضافة (إجبارية، 3M مجاني)</label>
-    <select id="dA"></select>
+    <label style="margin-top:8px">الإضافات (الأولى مجانية، وكل إضافة بعدها +2 ريال للحبة)</label>
+    <div id="dA"></div>
     <div style="display:flex;gap:8px;margin-top:8px">
       <div style="flex:1"><label for="dOq">عرض خاص: عند كمية</label><input id="dOq" type="number" inputmode="numeric" min="50" step="1" value="100" autocomplete="off"></div>
-      <div style="flex:1"><label for="dOp">نسبة الخصم %</label><input id="dOp" type="number" inputmode="decimal" min="0" max="90" step="1" value="15" autocomplete="off"></div>
+      <div style="flex:1"><label for="dOp">نسبة الخصم %</label><input id="dOp" type="number" inputmode="decimal" min="0" max="90" step="1" value="0" autocomplete="off"></div>
     </div>
     <div id="dOut" style="margin-top:12px"></div>
   </section>
@@ -784,8 +784,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold-d);outline-off
 <div class="toast" id="toast" hidden></div>
 <div id="cloudInd" hidden aria-live="polite" style="position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;opacity:.75;z-index:5;pointer-events:none"></div>
 
-<script src="js/3.js?v=220"></script>
-<script src="js/4.js?v=220"></script>
-<script src="js/5.js?v=220"></script>
+<script src="js/3.js?v=221"></script>
+<script src="js/4.js?v=221"></script>
+<script src="js/5.js?v=221"></script>
 </body>
 </html>

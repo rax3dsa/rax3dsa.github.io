@@ -825,16 +825,17 @@ function distCalc() {
   const pack = DIST_PACK, pr = 1, fl = DIST_FAIL;
   const base = distUnit(cfg, w, hrs, DIST_TIERS[0][0], 0, fl, pack), cost = base.cost, mat = base.mat, mach = base.mach;
   const fee = (cfg.payFee || 0) / 100, fix = cfg.payFix || 0;
-  const ad = DIST_ADD.find(x => x[0] === $('dA').value) || DIST_ADD[0];
-  const price = (n, m) => distUnit(cfg, w, hrs, n, 0, fl, pack).price + ad[2];
-  const net = (p, n) => p - (p * fee + fix / n) - cost - ad[3];
+  const sel = Array.from(document.querySelectorAll('#dA input:checked')).map(i => DIST_ADD.find(x => x[0] === i.value)).filter(Boolean);
+  const adSell = Math.max(0, sel.length - 1) * DIST_EXTRA, adCost = sel.reduce((s, x) => s + x[3], 0);   // الأولى مجانية، وكل إضافة بعدها +DIST_EXTRA
+  const price = (n, m) => distUnit(cfg, w, hrs, n, 0, fl, pack).price + adSell;
+  const net = (p, n) => p - (p * fee + fix / n) - cost - adCost;
   const tierFor = n => { let t = null; DIST_TIERS.forEach(x => { if (n >= x[0]) t = x; }); return t; };
   const dur = n => { const h = n * hrs / pr; return fmt(h) + ' ساعة' + (h >= 24 ? ' (≈ ' + fmt(h / 24) + ' يوم)' : '') + (pr > 1 ? ' على ' + pr + ' طابعات' : ''); };
   let h = '<div class="row"><div class="hint" style="line-height:1.8">كلفة الحبة <b style="color:var(--text)">' + fmt(cost) + '</b> ريال: خامة وهدر ' + fmt(mat * (1 + fl / 100)) + ' + ماكينة ' + fmt(mach * (1 + fl / 100)) + ' (شاملة بدل فشل ' + fmt(fl) + '%) + تغليف ' + fmt(pack) + (est ? '<br>⚠ الوقت تقدير (' + Math.round(hrs * 60) + ' دقيقة): اكتب الوقت الحقيقي من Bambu Studio.' : '') + '</div></div>';
   const t = q ? tierFor(q) : null;
   const oQ = Math.floor(val('dOq') || 0), oP = Math.min(90, Math.max(0, val('dOp') || 0));
   const nextT = DIST_TIERS.find(x => x[0] > oQ), oEnd = nextT ? nextT[0] : Infinity;   // العرض يسري من كمية العرض حتى قبل الشريحة التالية
-  const offerP = n => R2(Math.ceil(distUnit(cfg, w, hrs, n, 0, fl, pack).price * (1 - oP / 100) / 0.05 - 1e-9) * 0.05) + ad[2];   // الخصم على سعر الحبة (دون الإضافة) ويُقرَّب لأعلى 0.05
+  const offerP = n => R2(Math.ceil(distUnit(cfg, w, hrs, n, 0, fl, pack).price * (1 - oP / 100) / 0.05 - 1e-9) * 0.05) + adSell;   // الخصم على سعر الحبة (دون الإضافة) ويُقرَّب لأعلى 0.05
   const hasOffer = oQ >= DIST_TIERS[0][0] && oP > 0;
   if (hasOffer && q >= oQ && q < oEnd) {
     const op = offerP(q), on_ = net(op, q);
@@ -844,9 +845,10 @@ function distCalc() {
   }
   if (q > 0 && !t) h += '<div class="row" style="color:#e5484d">أقل من الحد الأدنى: التوزيعات تبدأ من 50 حبة.</div>';
   else if (t) {
-    const U = distUnit(cfg, w, hrs, q, 0, fl, pack), p = U.price + ad[2], n = net(p, q);
-    h += '<div class="row"><div class="hint">سعر الحبة (شريحة ' + t[0] + ' فأكثر، ' + (U.floored ? 'الحد الأدنى للشريحة' : 'هامش ' + t[1] + '%') + ')</div><div class="tot" style="font-size:34px;color:var(--gold-t);font-weight:700;direction:ltr;text-align:center;margin:4px 0">' + fmt(p) + ' ريال</div>'
+    const U = distUnit(cfg, w, hrs, q, 0, fl, pack), p = U.price + adSell, n = net(p, q);
+    h += '<div class="row"><div class="hint">سعر الحبة (شريحة ' + t[0] + ' فأكثر، ' + 'أقل سعر: ربح ' + fmt(DIST_MINP) + ' للحبة بعد كلفة إضافة ' + fmt(DIST_ADDREF) + ')</div><div class="tot" style="font-size:34px;color:var(--gold-t);font-weight:700;direction:ltr;text-align:center;margin:4px 0">' + fmt(p) + ' ريال</div>'
       + '<div class="kv"><div>الإجمالي<b>' + fmt(R2(p * q)) + '</b></div><div>صافي الربح<b>' + fmt(R2(n * q)) + '</b></div><div>النسبة<b>' + Math.round(n / p * 100) + '%</b></div></div>'
+      + (adCost > DIST_ADDREF + 1e-9 ? '<div style="color:#e5484d;margin-top:6px">⚠ كلفة الإضافات المختارة ' + fmt(adCost) + ' أعلى من المفترض (' + fmt(DIST_ADDREF) + ') فالربح أقل من الأقل المستهدف.</div>' : '')
       + '<div class="hint" style="margin-top:8px">مدة الطباعة: ' + dur(q) + '</div></div>';
   }
   const gr = 'display:grid;grid-template-columns:.9fr .9fr 1fr 1.3fr;gap:6px;padding:6px 0;align-items:center;white-space:nowrap;font-size:14px';
@@ -857,10 +859,10 @@ function distCalc() {
     + (hasOffer ? (() => { const op = offerP(oQ), on_ = net(op, oQ); return '<div style="' + gr + ';border-top:1px solid var(--line);color:#e5484d;font-weight:700"><span>🏷️ ' + oQ + ' عرض</span><span>' + fmt(op) + '</span><span>' + fmt(R2(op * oQ)) + '</span><span>' + Math.round(on_ * oQ) + ' (' + Math.round(on_ / op * 100) + '%)</span></div>'; })() : '') + '</div>';
   out.innerHTML = h;
 }
-$('dA').innerHTML = DIST_ADD.map(x => '<option value="' + x[0] + '">' + x[1] + (x[2] ? ' (+' + x[2] + ')' : '') + '</option>').join('');
+$('dA').innerHTML = DIST_ADD.map(x => '<label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input type="checkbox" value="' + x[0] + '"' + (x[0] === 'm3' ? ' checked' : '') + ' style="width:auto"> ' + x[1] + ' <span class="hint">(كلفة ' + x[3] + ')</span></label>').join('');
 try { const o = JSON.parse(localStorage.getItem('rax3d_distoffer') || 'null'); if (o) { $('dOq').value = o.q; $('dOp').value = o.p; } } catch (e) {}   // العرض يُحفظ على الجهاز (الافتراضي 100 حبة، 15%)
 ['dOq', 'dOp'].forEach(id => $(id).addEventListener('input', () => { try { localStorage.setItem('rax3d_distoffer', JSON.stringify({ q: $('dOq').value, p: $('dOp').value })); } catch (e) {} }));
-['dW', 'dH', 'dM', 'dQ', 'dOq', 'dOp'].forEach(id => $(id).addEventListener('input', distCalc)); $('dA').addEventListener('change', distCalc);
+['dW', 'dH', 'dM', 'dQ', 'dOq', 'dOp'].forEach(id => $(id).addEventListener('input', distCalc)); $('dA').addEventListener('change', distCalc);   // مربعات الاختيار
 distCalc();
 
 // v212: التسليم في الفاتورة (نظام التجارة الإلكترونية): الطريقة والمكان والتاريخ المتوقع (الافتراضي بعد 7 أيام) ورسوم التوصيل كسطر مستقل
