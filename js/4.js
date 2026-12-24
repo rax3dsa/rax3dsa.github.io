@@ -29,12 +29,12 @@ function calcItem(it) {
   const dh = distOffer(it, q, it.type !== 'مجموعة' && q >= DIST_TIERS[0][0] ? distUnit(S, w, (+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600, q, acc) : null);   // 50 حبة فأكثر ← صيغة التوزيعات
   const base = w * S.spool / S.spoolW * (1 + S.waste) + ((+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600) * S.run + S.pack, cost = dh ? dh.cost : base + acc;
   const sl = dh ? null : siteLine(it);   // v120: سعر الموقع
-  const sugg = dh ? dh.price : sl ? Math.ceil(r2((isBulk(it) && sl[1] > 0 ? sl[1] : sl[0]) + acc) - 1e-9) : Math.ceil(r2(base * (isBulk(it) ? S.multSet : S.multOne) + acc) - 1e-9);
+  const sugg = dh ? dh.price : sl ? Math.ceil(r2((isBulk(it) && sl[1] > 0 ? sl[1] : sl[0]) + acc) - 1e-9) : midPrice(S, base, isBulk(it)) + acc;   // v222: الحسبة «الوسطى»
   const pr = +it.price || 0, custom = pr > 0;
   const unit = custom ? pr : sugg, autoD = custom && pr < sugg && (!(+it.disc > 0) || !!it.discAuto);   // v107: خصم تلقائي عند السعر المخصص الأقل من المقترح
   const disc = autoD ? r2((sugg - pr) * q) : r2(unit * q * (+it.disc || 0) / 100);
   const total = autoD ? r2(pr * q) : unit * q - disc;
-  return { cost, sugg, shop: dh ? sugg : Math.ceil((sugg + (S.payFix || 0)) / (1 - (S.payFee || 0) / 100) - 1e-9), unit, custom, autoD, disc, total, profit: total - cost * q, gap: sugg * q - total };
+  return { cost, sugg, shop: sugg, unit, custom, autoD, disc, total, profit: total - cost * q, gap: sugg * q - total };
 }
 
 function newItem() { return { acc: '', color: '', desc: '', w: '', h: '', m: '', sec: '', type: 'واحدة', q: 1, disc: 0, price: '' }; }
@@ -1567,7 +1567,7 @@ async function checkMonthly() {   // أول ما ينفتح التطبيق في 
 
 // ================= إعدادات، نسخ احتياطي، أول تشغيل =================
 const SET_FIELDS = [['spool', 'سعر البكرة (ريال)'], ['spoolW', 'وزن البكرة (جم)'], ['run', 'التشغيل للساعة (ريال)'], ['printer', 'سعر الطابعة (ريال)'], ['printerLife', 'عمر الطابعة (ساعة طباعة)'], ['watt', 'استهلاك الطابعة (واط)'], ['kwh', 'سعر الكهرباء (ريال/ك.و.س)'], ['waste', 'الهدر (0.1 = 10%)'],
-  ['pack', 'التغليف (ريال)'], ['multOne', 'مضاعف القطعة الواحدة'], ['multSet', 'مضاعف المجموعة والجملة'], ['payFee', 'رسوم الدفع الإلكتروني (% من المبلغ)'], ['payFix', 'رسوم الدفع الثابتة لكل عملية (ريال)'], ['goalStart', 'هدف المبيعات الأول'], ['nextNum', 'رقم الفاتورة القادم'],
+  ['pack', 'التغليف (ريال)'], ['netOne', 'صافي الربح المستهدف للقطعة % (الجملة = المفرد × 7÷9)'], ['payFee', 'رسوم الدفع الإلكتروني (% من المبلغ)'], ['payFix', 'رسوم الدفع الثابتة لكل عملية (ريال)'], ['goalStart', 'هدف المبيعات الأول'], ['nextNum', 'رقم الفاتورة القادم'],
   ['bankName', 'اسم البنك (يظهر في الفاتورة)'], ['bankHolder', 'اسم صاحب الحساب (المستفيد)'], ['bankIban', 'رقم الآيبان IBAN'],
   ['nfcLink', 'رابط NFC (المكتوب على الاستيكر)'], ['nfcApp', 'رابط تطبيق NFC Tools (للتحميل)'], ['nfcRem', 'رابط صفحة Remedy (باركود وNFC)']];
 function nfcUrls() { const S0 = (DATA && DATA.settings) || {}; return { link: S0.nfcLink || DEF_SETTINGS.nfcLink, app: S0.nfcApp || DEF_SETTINGS.nfcApp, rem: S0.nfcRem || '' }; }
