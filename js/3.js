@@ -1,4 +1,4 @@
-const APP_VERSION = '222';   // v222: الحسبة الوسطى للمفرد والجملة (السعر يشمل رسوم الدفع). v221: حاسبة التوزيعات. v220: إصلاح: الاسم يُقرأ من حقل العميل (client) في الفاتورة، وأول فتح للبرنامج بعد التحديث (جوال الدعم الفني) ينشر الأرصدة مع الأسماء الأولى تلقائيًا، بدون ما تحتاج تعدّل فاتورة. v219: نشر الاسم الأول لكل جوال في points_private.json عشان المتجر يعبّي اسم العميل من رقمه. v218: ملف 3MF جديد باسم رمز القطعة في المستودع الخاص يظهر تلقائيًا في زر التحميل (بدون بطاقة json). v217: زر «⬇️ تحميل ملف 3MF» في بطاقة طلب المتجر (يظهر فقط إذا القطعة لها ملف 3MF في المستودع الخاص)، والتحميل مباشر بدل المشاركة/الطباعة. v213: تاريخ ومكان وطريقة التسليم تتعدّل من تبويب الطلبات (لطلبات المتجر وغيرها)، والفواتير القديمة بلا بيانات تسليم ما تطلع بقيم تقديرية. v212: الفاتورة حسب نظام التجارة الإلكترونية: طريقة التسليم ومكانه وتاريخه المتوقع، رسوم التوصيل سطر مستقل، مهلة العيب والإرجاع 7 أيام، والمدينة (الدمام). v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
+const APP_VERSION = '223';   // v223: الجملة من 6 حبات للقطعة 50 غرام وفوق (كان 100 غرام)، وطلب المتجر بعربون يظهر «عربون مدفوع + المتبقي عند الاستلام» بدل مدفوع كامل. v222: الحسبة الوسطى للمفرد والجملة (السعر يشمل رسوم الدفع). v221: حاسبة التوزيعات. v220: إصلاح: الاسم يُقرأ من حقل العميل (client) في الفاتورة، وأول فتح للبرنامج بعد التحديث (جوال الدعم الفني) ينشر الأرصدة مع الأسماء الأولى تلقائيًا، بدون ما تحتاج تعدّل فاتورة. v219: نشر الاسم الأول لكل جوال في points_private.json عشان المتجر يعبّي اسم العميل من رقمه. v218: ملف 3MF جديد باسم رمز القطعة في المستودع الخاص يظهر تلقائيًا في زر التحميل (بدون بطاقة json). v217: زر «⬇️ تحميل ملف 3MF» في بطاقة طلب المتجر (يظهر فقط إذا القطعة لها ملف 3MF في المستودع الخاص)، والتحميل مباشر بدل المشاركة/الطباعة. v213: تاريخ ومكان وطريقة التسليم تتعدّل من تبويب الطلبات (لطلبات المتجر وغيرها)، والفواتير القديمة بلا بيانات تسليم ما تطلع بقيم تقديرية. v212: الفاتورة حسب نظام التجارة الإلكترونية: طريقة التسليم ومكانه وتاريخه المتوقع، رسوم التوصيل سطر مستقل، مهلة العيب والإرجاع 7 أيام، والمدينة (الدمام). v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
 const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
@@ -137,8 +137,8 @@ function askLinkPass() {
   if (t.length < 6) { alert('رمز الرابط لازم يكون 6 خانات أو أكثر'); return null; }
   return t;
 }
-// سعر الجملة = سعر المجموعة: من 12 حبة لو القطعة أقل من 100 غرام، ومن 6 حبات لو 100 غرام أو أكثر
-const bulkQ = w => (+w || 0) >= 100 ? 6 : 12;
+// سعر الجملة = سعر المجموعة: من 12 حبة لو القطعة أقل من 50 غرام، ومن 6 حبات لو 50 غرام أو أكثر (v223، قرار المالك 12-29: كان 100 غرام، نفس قاعدة المتجر WQ)
+const bulkQ = w => (+w || 0) >= 50 ? 6 : 12;
 const isBulk = it => it.type === 'مجموعة' || (+it.q || 1) >= bulkQ(it.w);
 // عربون الجملة: طلب جملة (أي قطعة بسعر الجملة/المجموعة) ← 25% من قيمة الطلب تنحسب تلقائيًا (تقريب لأعلى ريال). فواتير المتجر الأونلاين مدفوعة أصلًا فما لها عربون
 // ألوان المتجر (نفس قائمة الموقع). اللون يطلع في الفاتورة بجانب اسم القطعة
@@ -169,9 +169,13 @@ function toggleAddon(it, name) {
   it.an = on.join(' + '); if (!(+it.acc > 0)) it.acc = '';
 }
 const PAYS = ['bank', 'cod', 'cash', 'online', 'paid'];
+// v223: طلب جملة من المتجر لقطعة 50 غرام وفوق: العميل يدفع عربون أونلاين (25% أو أكثر) والباقي عند الاستلام. الـ worker يكتب dep (النسبة) و depPaid (المدفوع) في الفاتورة.
+// المتبقي يُحسب من إجمالي الفاتورة الحالي (بعد أي تعديل) ناقص العربون. تأكيد يدوي «مدفوعة» أو تغيير طريقة الدفع يلغي عرض العربون.
+const onlineDep = r => { if (!r || !r.online || r.cod || !(+r.dep > 0) || !(+r.depPaid > 0) || (r.pay && r.pay !== 'online')) return null; const paid = R2(+r.depPaid); return { pct: +r.dep, paid, rest: Math.max(0, R2((+r.total || 0) + Math.max(0, +r.ship || 0) - paid)) }; };
 // طريقة الدفع على الفاتورة: المحددة يدويًا، وإلا من نوع الطلب (طلب المتجر: دفع عند الاستلام أو إلكتروني)
 function payInfo(r) {
   const k = r.pay || (r.cod ? 'cod' : r.online ? 'online' : ''); if (!k) return null; const total = Math.round(((+r.total || 0) + Math.max(0, +r.ship || 0)) * 100) / 100;
+  const dp = k === 'online' && onlineDep(r); if (dp) return { t: 'طريقة الدفع: دفع إلكتروني ✓ عربون ' + dp.pct + '% مدفوع: ' + dp.paid + ' ر.س', s: 'المتبقي المطلوب دفعه عند الاستلام: ' + dp.rest + ' ر.س' };
   return { bank: { t: 'طريقة الدفع: تحويل بنكي', s: 'بعد التحويل أرسل صورة الإيصال لتأكيد الطلب' }, cod: { t: 'طريقة الدفع: الدفع عند الاستلام', s: 'المطلوب دفعه عند الاستلام: ' + total + ' ر.س' },
            cash: { t: 'طريقة الدفع: نقدًا ✓ مدفوعة', s: '' }, online: { t: 'طريقة الدفع: دفع إلكتروني ✓ مدفوعة', s: '' }, paid: { t: 'طريقة الدفع: ✓ مدفوعة', s: '' } }[k];
 }
@@ -1201,7 +1205,8 @@ async function ordLoad() {
     document.getElementById('ordSync').textContent = 'آخر تحديث ' + nowStr(); return true;
   } catch (e) { document.getElementById('ordSync').textContent = 'تعذّر جلب الطلبات: ' + ((e && e.message) || e); return false; }
 }
-const ordPay = r => r.cod ? '💵 دفع عند الاستلام' : r.pay === 'paid' ? '✅ مدفوع (تأكيد يدوي)' : '💳 دفع إلكتروني';
+const ordPay = r => { const dp = onlineDep(r); return dp ? '💳 عربون ' + dp.pct + '% مدفوع ' + fmt(dp.paid) + ' ريال · ⏳ المتبقي عند الاستلام ' + fmt(dp.rest) + ' ريال' : ordPay0(r); };
+const ordPay0 = r => r.cod ? '💵 دفع عند الاستلام' : r.pay === 'paid' ? '✅ مدفوع (تأكيد يدوي)' : '💳 دفع إلكتروني';
 const ordMode = r => r.pickupAt === 'ريمدي' ? '🏪 استلام من فرع ريمدي (بدون توصيل)' : r.pickupAt === 'ريمدي (جزئي)' ? '🏪 قطع ريمدي من فرعه + ' + (r.mode === 'delivery' ? '🚚 توصيل لبقية القطع' : '🤝 استلام بقية القطع') : r.mode === 'delivery' || (r.mode == null && !r.cod && Number(r.ship) > 0) ? '🚚 توصيل' : '🤝 استلام مباشر';
 const clampSt = v => Math.max(0, Math.min(4, Math.floor(+v) || 0));
 const ORD_LOC = {};   // مرحلة غيّرتها الآن: تبقى دقيقتين حتى لا تعيدها قراءة الملف المشترك القديمة قبل ما تنكتب
@@ -1232,7 +1237,7 @@ function ordCard(r, bal) {
   const loss = live && !pend && Number(r.profit) < -0.005, gp = pend ? 0 : gapOf(r), pp = pend ? 0 : pts(r);
   const bad = 'style="color:var(--bad);border-color:var(--bad)"';
   const tags = tierTag(r)
-    + (r.online ? '<span class="tag p">' + (r.cod ? '🚚 المتجر · عند الاستلام' : '🛒 المتجر') + '</span>' : r.by === 'partner' ? '<span class="tag p">📝 مدخل البيانات</span>' : '')
+    + (r.online ? '<span class="tag p">' + (r.cod ? '🚚 المتجر · عند الاستلام' : onlineDep(r) ? '🛒 المتجر · عربون' : '🛒 المتجر') + '</span>' : r.by === 'partner' ? '<span class="tag p">📝 مدخل البيانات</span>' : '')
     + (r.src === 'REMEDY' ? '<span class="tag p">'+'<span class="rlg"><img src="remedy-logo.png" alt="ريمدي"></span>'+'</span>' : '')
     + (pend ? '<span class="tag">⏳ لم تُستلم كفاتورة بعد</span>' : '')
     + (r.edited ? '<span class="tag">معدّلة</span>' : '')
@@ -1722,7 +1727,7 @@ const waPts = (phone, num, total) => {   // سطر نقاط الولاء في ر
   let bal = null; try { const db = loadDb(); if (db.role === 'admin' && (db.log || []).some(x => String(x.num) === String(num) && isLive(x))) bal = ptsBalanceFor(ph, db); } catch (e) {}
   return '⭐ نقاط الولاء: +' + earned + ' نقطة من هذا الطلب' + (bal != null ? ' (رصيدك الحين ' + bal + ' نقطة)' : '') + '\n';
 };
-const waInvoiceMsg = (client, num, desc, total, phone, ship) => 'أهلاً ' + (client || '') + '، تم اعتماد طلبك ORD-' + num + ' من RAX3D.\n' + (desc ? 'الطلب: ' + desc + '\n' : '') + 'الإجمالي: ' + fmt(R2((Number(total) || 0) + Math.max(0, Number(ship) || 0))) + ' ريال' + (Number(ship) > 0 ? ' (شامل التوصيل ' + fmt(Number(ship)) + ')' : '') + '.\n' + waPts(phone, num, total) + 'تابع مرحلة طلبك من هنا:\n' + TRACK_URL(num) + '\n(اكتب رقم جوالك فقط ليفتح طلبك)';   // نص واتساب للعميل (11-26)
+const waInvoiceMsg = (client, num, desc, total, phone, ship, dp) => 'أهلاً ' + (client || '') + '، تم اعتماد طلبك ORD-' + num + ' من RAX3D.\n' + (desc ? 'الطلب: ' + desc + '\n' : '') + 'الإجمالي: ' + fmt(R2((Number(total) || 0) + Math.max(0, Number(ship) || 0))) + ' ريال' + (Number(ship) > 0 ? ' (شامل التوصيل ' + fmt(Number(ship)) + ')' : '') + '.\n' + (dp ? 'العربون المدفوع (' + dp.pct + '%): ' + fmt(dp.paid) + ' ريال، والمتبقي عند الاستلام: ' + fmt(dp.rest) + ' ريال.\n' : '') + waPts(phone, num, total) + 'تابع مرحلة طلبك من هنا:\n' + TRACK_URL(num) + '\n(اكتب رقم جوالك فقط ليفتح طلبك)';   // نص واتساب للعميل (11-26)
 const ordWaPhone = p => { const d = normPhone(p); return /^05\d{8}$/.test(d) ? '966' + d.slice(1) : ''; };
 document.getElementById('ordList').addEventListener('click', e => {
   if (e.target.closest('[data-omore]')) { ORD_LIM += 40; ordRender(); return; }
@@ -1757,7 +1762,7 @@ document.getElementById('ordList').addEventListener('click', e => {
   const b = e.target.closest('[data-owa]'); if (!b) return;
   const num = b.dataset.owa, r = ordAll().find(x => String(x.num) === String(num)); if (!r) return;
   const url = TRACK_URL(num), ph = ordWaPhone(r.phone); if (!ph) { toast('رقم جوال العميل غير صالح لواتساب'); return; }
-  const txt = waInvoiceMsg(r.client, num, r.desc, r.total, r.phone, r.ship);
+  const txt = waInvoiceMsg(r.client, num, r.desc, r.total, r.phone, r.ship, onlineDep(r));
   window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(txt), '_blank'); toast('فتحنا محادثة العميل والرسالة جاهزة: اضغط إرسال. لإرفاق الفاتورة استخدم زر PDF');
 });
 document.getElementById('ordList').addEventListener('change', e => {
@@ -2045,8 +2050,8 @@ function drawInvoice(r, logo) {
 function remSplitOf(r) {
   const BS = Object.assign({}, DEF_SETTINGS, (typeof DATA !== 'undefined' && DATA && DATA.settings) || {}), shp = Math.max(0, Number(r.ship) || 0);
   const rem = r2(remBase(r)), rax = r2((Number(r.total) || 0) - rem), paid = r2((Number(r.total) || 0) + shp), gw = !!r.online && !r.cod && r.pay !== 'paid';
-  const fee = gw ? r2(paid * (Number(BS.payFee) || 0) / 100 + (Number(BS.payFix) || 0)) : 0, com = remComm(r);
-  return { rem, rax, shp, paid, gw, fee, com, ours: r2(paid - fee - com), pct: Number(BS.payFee) || 0, fix: Number(BS.payFix) || 0 };
+  const dp = onlineDep(r), gwAmt = dp ? dp.paid : paid, fee = gw ? r2(gwAmt * (Number(BS.payFee) || 0) / 100 + (Number(BS.payFix) || 0)) : 0, com = remComm(r);   // v223: طلب بعربون: عمولة ميسر على العربون فقط
+  return { rem, rax, shp, paid, gw, fee, com, dep: !!dp, ours: r2(paid - fee - com), pct: Number(BS.payFee) || 0, fix: Number(BS.payFix) || 0 };
 }
 function drawInternal(r, logo) {
   const W = 1240, H = 1754, M = 80, R = W - M, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -2081,7 +2086,7 @@ function drawInternal(r, logo) {
   const rows = [['سعر منتجات ريمدي' + (Number(r.disc) > 0 ? ' (بعد الخصم)' : ''), money(d.rem), '']]
     .concat(d.rax > 0.004 ? [['سعر منتجات راكس', money(d.rax), '']] : [], d.shp > 0 ? [['التوصيل', money(d.shp), '']] : [],
       [['إجمالي المدفوع من العميل', money(d.paid), 'b'],
-       ['عمولة ميسر' + (d.gw ? ' (' + fmt(d.pct) + '% + ' + fmt(d.fix) + ' ريال على كامل المدفوع)' : ''), d.gw ? '− ' + money(d.fee) : 'لا يوجد', ''],
+       ['عمولة ميسر' + (d.gw ? ' (' + fmt(d.pct) + '% + ' + fmt(d.fix) + ' ريال على ' + (d.dep ? 'العربون المدفوع أونلاين' : 'كامل المدفوع') + ')' : ''), d.gw ? '− ' + money(d.fee) : 'لا يوجد', ''],
        ['عمولة ريمدي 25% من سعر منتجات ريمدي', '− ' + money(d.com), ''],
        ['لصالح ريمدي', money(d.com), 'rem'],
        ['لصالح راكس (بعد خصم ميسر وعمولة ريمدي)', money(d.ours), 'rax']]);
