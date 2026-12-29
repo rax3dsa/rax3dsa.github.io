@@ -27,9 +27,10 @@ function calcItem(it) {
   const w = +it.w || 0; if (!w) return null;
   const q = +it.q || 1, acc = Math.max(0, +it.acc || 0);
   const dh = distOffer(it, q, it.type !== 'مجموعة' && q >= DIST_TIERS[0][0] ? distUnit(S, w, (+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600, q, acc) : null);   // 50 حبة فأكثر ← صيغة التوزيعات
-  const base = w * S.spool / S.spoolW * (1 + S.waste) + ((+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600) * S.run + S.pack, cost = dh ? dh.cost : base + acc;
+  const hg = hangOf(it);   // v224: إضافات التعليق مثل الموقع
+  const base = w * S.spool / S.spoolW * (1 + S.waste) + ((+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600) * S.run + S.pack, cost = (dh ? dh.cost : base + acc) + hg.cost;
   const sl = dh ? null : siteLine(it);   // v120: سعر الموقع
-  const sugg = dh ? dh.price : sl ? Math.ceil(r2((isBulk(it) && sl[1] > 0 ? sl[1] : sl[0]) + acc) - 1e-9) : midPrice(S, base, isBulk(it)) + acc;   // v222: الحسبة «الوسطى»
+  const sugg = r2((dh ? dh.price : sl ? Math.ceil(r2((isBulk(it) && sl[1] > 0 ? sl[1] : sl[0]) + acc) - 1e-9) : midPrice(S, base, isBulk(it)) + acc) + hg.sell);   // v222: الحسبة «الوسطى»
   const pr = +it.price || 0, custom = pr > 0;
   const unit = custom ? pr : sugg, autoD = custom && pr < sugg && (!(+it.disc > 0) || !!it.discAuto);   // v107: خصم تلقائي عند السعر المخصص الأقل من المقترح
   const disc = autoD ? r2((sugg - pr) * q) : r2(unit * q * (+it.disc || 0) / 100);
@@ -2132,11 +2133,12 @@ let ED = null;
 function edCalc(it) {
   const w = +it.w || 0; if (!w) return null;
   const acc = Math.max(0, +it.acc || 0), base = w * S.spool / S.spoolW * (1 + S.waste) + ((+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600) * S.run + S.pack;
-  return { cost: base + acc, sugg: Math.ceil(r2(base * (isBulk(it) ? S.multSet : S.multOne) + acc) - 1e-9) };
+  const hg = hangOf(it);   // v224
+  return { cost: base + acc + hg.cost, sugg: Math.ceil(r2(base * (isBulk(it) ? S.multSet : S.multOne) + acc) - 1e-9) + hg.sell };
 }
 function openEdit(key) {
   const r = DATA && DATA.log.find(x => rk(x) === key); if (!r) return;
-  ED = { key: key, num: r.num, items: (r.items || []).map((i, oi) => ({ oi: oi, gift: i.gift === true, acc: i.acc || '', an: i.an || '', color: i.color || '', desc: i.desc, q: i.q, unit: i.unit, w: i.w || '', h: i.h || '', m: i.m || '', sec: i.sec || '',
+  ED = { key: key, num: r.num, items: (r.items || []).map((i, oi) => ({ oi: oi, gift: i.gift === true, acc: i.acc || '', an: i.an || '', ha: i.ha || '', color: i.color || '', desc: i.desc, q: i.q, unit: i.unit, w: i.w || '', h: i.h || '', m: i.m || '', sec: i.sec || '',
     type: i.type || 'واحدة', auto: i.auto === true, dp: i.dp !== undefined ? +i.dp || 0 : 0 })) };
   if (!(r.items || []).some(i => i.dp !== undefined) && +r.disc > 0) {   // فاتورة قديمة: نوزّع خصمها كنسبة واحدة على كل القطع (نفس المجموع)
     const sub = ED.items.reduce((a, i) => a + (+i.q || 0) * (+i.unit || 0), 0); if (sub > 0) ED.items.forEach(i => i.dp = +r.disc / sub * 100);
