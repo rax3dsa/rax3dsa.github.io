@@ -1,4 +1,4 @@
-const APP_VERSION = '223';   // v223: الجملة من 6 حبات للقطعة 50 غرام وفوق (كان 100 غرام)، وطلب المتجر بعربون يظهر «عربون مدفوع + المتبقي عند الاستلام» بدل مدفوع كامل. v222: الحسبة الوسطى للمفرد والجملة (السعر يشمل رسوم الدفع). v221: حاسبة التوزيعات. v220: إصلاح: الاسم يُقرأ من حقل العميل (client) في الفاتورة، وأول فتح للبرنامج بعد التحديث (جوال الدعم الفني) ينشر الأرصدة مع الأسماء الأولى تلقائيًا، بدون ما تحتاج تعدّل فاتورة. v219: نشر الاسم الأول لكل جوال في points_private.json عشان المتجر يعبّي اسم العميل من رقمه. v218: ملف 3MF جديد باسم رمز القطعة في المستودع الخاص يظهر تلقائيًا في زر التحميل (بدون بطاقة json). v217: زر «⬇️ تحميل ملف 3MF» في بطاقة طلب المتجر (يظهر فقط إذا القطعة لها ملف 3MF في المستودع الخاص)، والتحميل مباشر بدل المشاركة/الطباعة. v213: تاريخ ومكان وطريقة التسليم تتعدّل من تبويب الطلبات (لطلبات المتجر وغيرها)، والفواتير القديمة بلا بيانات تسليم ما تطلع بقيم تقديرية. v212: الفاتورة حسب نظام التجارة الإلكترونية: طريقة التسليم ومكانه وتاريخه المتوقع، رسوم التوصيل سطر مستقل، مهلة العيب والإرجاع 7 أيام، والمدينة (الدمام). v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
+const APP_VERSION = '224';   // v224: إضافات التعليق في الفاتورة مثل الموقع: أول إضافة مجانية وكل إضافة بعدها +2 للحبة. v223: v223: الجملة من 6 حبات للقطعة 50 غرام وفوق (كان 100 غرام)، وطلب المتجر بعربون يظهر «عربون مدفوع + المتبقي عند الاستلام» بدل مدفوع كامل. v222: الحسبة الوسطى للمفرد والجملة (السعر يشمل رسوم الدفع). v221: حاسبة التوزيعات. v220: إصلاح: الاسم يُقرأ من حقل العميل (client) في الفاتورة، وأول فتح للبرنامج بعد التحديث (جوال الدعم الفني) ينشر الأرصدة مع الأسماء الأولى تلقائيًا، بدون ما تحتاج تعدّل فاتورة. v219: نشر الاسم الأول لكل جوال في points_private.json عشان المتجر يعبّي اسم العميل من رقمه. v218: ملف 3MF جديد باسم رمز القطعة في المستودع الخاص يظهر تلقائيًا في زر التحميل (بدون بطاقة json). v217: زر «⬇️ تحميل ملف 3MF» في بطاقة طلب المتجر (يظهر فقط إذا القطعة لها ملف 3MF في المستودع الخاص)، والتحميل مباشر بدل المشاركة/الطباعة. v213: تاريخ ومكان وطريقة التسليم تتعدّل من تبويب الطلبات (لطلبات المتجر وغيرها)، والفواتير القديمة بلا بيانات تسليم ما تطلع بقيم تقديرية. v212: الفاتورة حسب نظام التجارة الإلكترونية: طريقة التسليم ومكانه وتاريخه المتوقع، رسوم التوصيل سطر مستقل، مهلة العيب والإرجاع 7 أيام، والمدينة (الدمام). v211: توكن GitHub ما يُحفظ على الجوالات: يبقى في السيرفر فقط، وكل جوال يدخل برقمه السري (نقل تلقائي أول فتح). v210: تنظيف بعد فحص الأمان (التوكن على rax3d-data فقط، شيل الكتابة القديمة على المتجر، شيل إيميل شخصي من الكود). v209: فاتورة المشتريات المفردة لصنف من الجرد تُربط بالجرد وقائمة الشراء (زر «نشر»). v208: نسخة سحابية كاملة تلقائية (الفواتير + الجرد + المشتريات + ريمدي...) واسترجاع تلقائي للجوال الفاضي
 const FL_NO = 'FL-672379757';   // v202: رقم وثيقة العمل الحر (يظهر في كل الفواتير والمستندات)
 // ================= RAX3D — v25: حسابين + الدعم الفني + تحديث تلقائي =================
 // كل البيانات محفوظة داخل الجوال. لا Google ولا إيميل.
@@ -160,12 +160,31 @@ const colSet = v => String(v || '').split('،').map(x => x.trim()).filter(Boolea
 const colorBtn = sel => `<button type="button" class="cpick" data-cpick="1">🎨 ${sel ? '<b>' + String(sel).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + '</b>' : 'اختر اللون (اختياري)'} <span>▾</span></button>`;
 const withColor = i => i.desc + (i.an ? ' + ' + i.an : '') + (i.color ? ' — ' + i.color : '');
 // إضافات جاهزة (أسعار الموقع: الزهور في المزهريات، الحروف في الدريبر، وإضافات التوزيعات). الضغط يضيف سعرها لـ«القطع الإضافية للحبة» ويكتب اسمها بجانب القطعة في الفاتورة
-const ADDONS = [['زهور طبيعية', 50], ['زهور اصطناعية', 30], ['كتابة حروف', 10], ['ميدالية', 3], ['مغناطيس', 5.5], ['تعليقة يد 20 سم', 4], ['تعليقة سيارة 40 سم', 6]];
+const ADDONS = [['زهور طبيعية', 50], ['زهور اصطناعية', 30], ['كتابة حروف', 10]];
+// v224: إضافات التعليق (لاصق 3M، ميدالية، مغناطيس، تعليقتان) مثل الموقع (DIST_ADD تحت): أول إضافة يختارها العميل مجانية، وكل إضافة بعدها +DIST_EXTRA للحبة.
+// تنحفظ في it.ha (معرّفات بترتيب الاختيار) ولا تدخل «القطع الإضافية للحبة»: السعر يزيد بقدر الإضافات المدفوعة فقط، والكلفة تزيد بكلفة كل الإضافات (DIST_ADD[3]).
+// أسعار الأزرار القديمة قبل v224 (كانت تنضاف لـacc): لإزالتها صح من فاتورة قديمة عند تعديلها
+const HANG_OLD = { 'ميدالية': 3, 'مغناطيس': 5.5, 'تعليقة يد 20 سم': 4, 'تعليقة سيارة 40 سم': 6 };
 const anList = it => String(it.an || '').split(' + ').map(x => x.trim()).filter(Boolean);
-const addonChips = it => { const on = anList(it); return '<div class="cchips" role="group" aria-label="الإضافات">' + ADDONS.map(([n, p]) => `<button type="button" class="cchip${on.includes(n) ? ' on' : ''}" data-addon="${n}" aria-pressed="${on.includes(n)}">${n} (+${p})</button>`).join('') + '</div>'; };
+const haList = it => String((it && it.ha) || '').split(',').filter(k => DIST_ADD.some(x => x[0] === k));
+function hangOf(it) { const ids = haList(it); return { n: ids.length, sell: Math.max(0, ids.length - 1) * DIST_EXTRA, cost: ids.reduce((s, k) => s + DIST_ADD.find(x => x[0] === k)[3], 0) }; }
+const addonChips = it => {
+  const on = anList(it), ha = haList(it);
+  return '<div class="cchips" role="group" aria-label="الإضافات">' + ADDONS.map(([n, p]) => `<button type="button" class="cchip${on.includes(n) ? ' on' : ''}" data-addon="${n}" aria-pressed="${on.includes(n)}">${n} (+${p})</button>`).join('')
+    + DIST_ADD.map(x => { const sel = ha.includes(x[0]) || (on.includes(x[1]) && HANG_OLD[x[1]] !== undefined), free = ha.length ? ha[0] === x[0] : !sel; return `<button type="button" class="cchip${sel ? ' on' : ''}" data-addon="${x[1]}" aria-pressed="${sel}">${x[1]} (${free ? 'مجاني' : '+' + DIST_EXTRA})</button>`; }).join('') + '</div>';
+};
 function toggleAddon(it, name) {
-  const a = ADDONS.find(x => x[0] === name); if (!a) return; const on = anList(it), k = on.indexOf(name), cur = Math.max(0, +it.acc || 0);
-  if (k >= 0) { on.splice(k, 1); it.acc = Math.max(0, Math.round((cur - a[1]) * 100) / 100); } else { on.push(name); it.acc = Math.round((cur + a[1]) * 100) / 100; }
+  const on = anList(it), k = on.indexOf(name), cur = Math.max(0, +it.acc || 0), h = DIST_ADD.find(x => x[1] === name);
+  if (h) {
+    const ha = haList(it), j = ha.indexOf(h[0]);
+    if (j >= 0) { ha.splice(j, 1); if (k >= 0) on.splice(k, 1); }
+    else if (k >= 0 && HANG_OLD[name] !== undefined) { on.splice(k, 1); it.acc = Math.max(0, Math.round((cur - HANG_OLD[name]) * 100) / 100); }   // إضافة قديمة (قبل v224) كان سعرها داخل acc
+    else { ha.push(h[0]); if (k < 0) on.push(name); }
+    it.ha = ha.join(','); if (!it.ha) delete it.ha;
+  } else {
+    const a = ADDONS.find(x => x[0] === name); if (!a) return;
+    if (k >= 0) { on.splice(k, 1); it.acc = Math.max(0, Math.round((cur - a[1]) * 100) / 100); } else { on.push(name); it.acc = Math.round((cur + a[1]) * 100) / 100; }
+  }
   it.an = on.join(' + '); if (!(+it.acc > 0)) it.acc = '';
 }
 const PAYS = ['bank', 'cod', 'cash', 'online', 'paid'];
@@ -246,9 +265,10 @@ function midPrice(S, base, bulk) {
 function calcLocal(S, it) {
   const w = +it.w || 0, q = +it.q || 1, acc = Math.max(0, +it.acc || 0);   // acc: قطع إضافية للحبة (طقم LED، ميكانيزم ساعة...) تنضاف بسعرها بدون مضاعف
   const dh = distOffer(it, q, w > 0 && it.type !== 'مجموعة' && q >= DIST_TIERS[0][0] ? distUnit(S, w, (+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600, q, acc) : null);   // 50 حبة فأكثر ← صيغة التوزيعات
-  const base = w * S.spool / S.spoolW * (1 + S.waste) + ((+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600) * S.run + S.pack, cost = dh ? dh.cost : base + acc;
+  const hg = hangOf(it);   // v224: إضافات التعليق: الأولى مجانية والباقي +DIST_EXTRA، وكلفتها كلها على الكلفة
+  const base = w * S.spool / S.spoolW * (1 + S.waste) + ((+it.h || 0) + (+it.m || 0) / 60 + (+it.sec || 0) / 3600) * S.run + S.pack, cost = (dh ? dh.cost : base + acc) + hg.cost;
   const sl = dh ? null : siteLine(it);   // v120: سعر الموقع (مفرد، أو جملة عند بلوغ الكمية)
-  const sugg = dh ? dh.price : sl ? Math.ceil(R2((isBulk(it) && sl[1] > 0 ? sl[1] : sl[0]) + acc) - 1e-9) : midPrice(S, base, isBulk(it)) + acc;   // v222: الحسبة «الوسطى»
+  const sugg = R2((dh ? dh.price : sl ? Math.ceil(R2((isBulk(it) && sl[1] > 0 ? sl[1] : sl[0]) + acc) - 1e-9) : midPrice(S, base, isBulk(it)) + acc) + hg.sell);   // v222: الحسبة «الوسطى»
   const pr = +it.price || 0, dm = Math.min(100, Math.max(0, +it.disc || 0));
   if (pr > 0 && pr < sugg && (!(dm > 0) || it.discAuto)) {   // v107: سعر مخصص أقل من المقترح ← الخصم يُحسب تلقائياً: الوحدة بالمقترح + خصم % يوصّل الإجمالي لسعرك بالضبط
     const dp = Math.round((sugg - pr) / sugg * 1e6) / 1e4, disc = R2((sugg - pr) * q), total = R2(pr * q);
@@ -631,7 +651,7 @@ function applyCustomPrices(S, r, prices) {
     const it = r.items[+p.oi]; if (!it || it.gift || (p.d && String(it.desc) !== String(p.d))) return;
     const price = Math.max(0, Math.min(100000, +p.price || 0));
     if (+it.w > 0) {
-      const c = calcLocal(S, { desc: it.desc, pid: it.pid, w: it.w, h: it.h, m: it.m, sec: it.sec, acc: it.acc, type: it.type, q: it.q, price: price, disc: 0 });
+      const c = calcLocal(S, { desc: it.desc, pid: it.pid, w: it.w, h: it.h, m: it.m, sec: it.sec, acc: it.acc, ha: it.ha, type: it.type, q: it.q, price: price, disc: 0 });
       Object.assign(it, { unit: c.unit, line: c.line, dp: c.dp, cost: R2(c.cost), auto: !(price > 0) });
     } else if (price > 0) Object.assign(it, { unit: R2(price), line: R2(price * (+it.q || 1)), dp: 0, auto: false });
     else return;
@@ -639,7 +659,7 @@ function applyCustomPrices(S, r, prices) {
   });
   if (!changed) return false;
   const its = r.items, sub = R2(its.reduce((a, i) => a + (+i.line || 0), 0)), disc = R2(its.reduce((a, i) => a + R2((+i.line || 0) * (+i.dp || 0) / 100), 0)), total = R2(sub - disc);
-  const sugg = R2(its.reduce((a, i) => a + (!i.gift && !i.auto && +i.w > 0 ? calcLocal(S, { desc: i.desc, pid: i.pid, w: i.w, h: i.h, m: i.m, sec: i.sec, acc: i.acc, type: i.type, q: i.q, price: 0, disc: 0 }).sugg * (+i.q || 1) : 0), 0));
+  const sugg = R2(its.reduce((a, i) => a + (!i.gift && !i.auto && +i.w > 0 ? calcLocal(S, { desc: i.desc, pid: i.pid, w: i.w, h: i.h, m: i.m, sec: i.sec, acc: i.acc, ha: i.ha, type: i.type, q: i.q, price: 0, disc: 0 }).sugg * (+i.q || 1) : 0), 0));
   Object.assign(r, { sub: sub, disc: disc, total: total, sugg: sugg, profit: R2(total - its.reduce((a, i) => a + (+i.cost || 0) * (+i.q || 0), 0)),
     desc: its.map(i => withColor(i) + (i.gift ? ' (هدية)' : ' (' + i.q + ')')).join(' ، '), edited: todayStr() });
   return true;
@@ -706,7 +726,7 @@ const API = {
     }
     else if (sync) { num = await reserveNumber(sync, db.nextNum); db = loadDb(); }
     else { num = db.nextNum; while (db.log.some(r => Number(r.num) === num)) num++; }
-    const lines = its.map(it => { const c = calcLocal(S, it); return { desc: String(it.desc).trim(), color: String(it.color || '').slice(0, 60), q: c.q, unit: c.unit, line: c.line, disc: c.disc, total: c.total, profit: c.profit, cost: R2(c.cost), sugg: (+it.price > 0) ? c.sugg * c.q : 0, acc: Math.max(0, +it.acc || 0), an: String(it.an || '').slice(0, 90), w: +it.w || 0, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, type: it.type === 'مجموعة' ? 'مجموعة' : 'واحدة', auto: !(+it.price > 0), dp: c.dp }; });
+    const lines = its.map(it => { const c = calcLocal(S, it); return { desc: String(it.desc).trim(), color: String(it.color || '').slice(0, 60), q: c.q, unit: c.unit, line: c.line, disc: c.disc, total: c.total, profit: c.profit, cost: R2(c.cost), sugg: (+it.price > 0) ? c.sugg * c.q : 0, acc: Math.max(0, +it.acc || 0), an: String(it.an || '').slice(0, 90), ha: haList(it).join(','), w: +it.w || 0, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, type: it.type === 'مجموعة' ? 'مجموعة' : 'واحدة', auto: !(+it.price > 0), dp: c.dp }; });
     const before = db.log.filter(isLive).reduce((a, r) => a + (Number(r.total) || 0), 0);
     const rec = {
       num: num, date: todayStr(), by: role, pay: PAYS.indexOf(data.pay) >= 0 ? data.pay : undefined, client: String(data.client || '').trim(), phone: String(data.phone || '').trim(), code: String(data.code || '').trim().slice(0, 20),
@@ -714,7 +734,7 @@ const API = {
       disc: R2(lines.reduce((a, l) => a + l.disc, 0)), total: R2(lines.reduce((a, l) => a + l.total, 0)),
       profit: R2(lines.reduce((a, l) => a + l.profit, 0)), sugg: R2(lines.reduce((a, l) => a + l.sugg, 0)),
       ...dlvOf(data),
-      sub: R2(lines.reduce((a, l) => a + l.line, 0)), items: lines.map(l => Object.assign({ desc: l.desc, color: l.color, q: l.q, unit: l.unit, line: l.line, cost: l.cost, w: l.w, h: l.h, m: l.m, sec: l.sec, type: l.type, auto: l.auto, dp: l.dp }, l.acc > 0 ? { acc: l.acc } : {}, l.an ? { an: l.an } : {}))
+      sub: R2(lines.reduce((a, l) => a + l.line, 0)), items: lines.map(l => Object.assign({ desc: l.desc, color: l.color, q: l.q, unit: l.unit, line: l.line, cost: l.cost, w: l.w, h: l.h, m: l.m, sec: l.sec, type: l.type, auto: l.auto, dp: l.dp }, l.acc > 0 ? { acc: l.acc } : {}, l.an ? { an: l.an } : {}, l.ha ? { ha: l.ha } : {}))
     };
     try {   // هدية مفاجأة عند ترقية العميل لمستوى أعلى (تذكير للمالك؛ الهدية نفسها بقراره)
       const ph = normPhone(rec.phone);
@@ -957,7 +977,7 @@ const API = {
       const type = it.type === 'مجموعة' ? 'مجموعة' : 'واحدة';
       let cost, sugg = 0;
       if (w > 0) {   // وزن ووقت معروفين ← نحسب التكلفة والسعر المقترح من جديد
-        const c = calcLocal(S, { desc: String(it.desc || '').trim() || o.desc, pid: o.pid, w: w, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, acc: +it.acc || 0, type: type, q: 1 });   // v124: الاسم يُمرَّر ليُحسب المقترح من سعر الموقع
+        const c = calcLocal(S, { desc: String(it.desc || '').trim() || o.desc, pid: o.pid, w: w, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, acc: +it.acc || 0, ha: it.ha, type: type, q: 1 });   // v124: الاسم يُمرَّر ليُحسب المقترح من سعر الموقع
         cost = c.cost; sugg = c.sugg;
       } else { allW = false; cost = o.cost !== undefined ? +o.cost : (sub0 > 0 && +o.q ? cost0 * (+o.line || 0) / sub0 / +o.q : 0); }
       const auto = !!it.auto && w > 0; let unit = auto ? sugg : Math.max(0, +it.unit || 0);
@@ -965,7 +985,7 @@ const API = {
       let dp = Math.min(100, Math.max(0, +it.dp || 0));   // v47: الخصم % لكل قطعة (نفس منطق إنشاء الفاتورة)
       if (w > 0 && !auto && !(dp > 0) && sugg > 0 && unit > 0 && unit < sugg) { dp = Math.round((sugg - unit) / sugg * 1e6) / 1e4; unit = sugg; }   // v124: سعر أقل من المقترح ← خصم تلقائي (الإجمالي = سعرك بالضبط)
       return Object.assign({ desc: String(it.desc || '').trim() || o.desc || 'قطعة', color: String(it.color || '').slice(0, 60), q: q, unit: R2(unit), line: R2(unit * q), cost: R2(cost),
-        w: w, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, type: type, auto: auto, dp: dp, _d: R2(unit * q * dp / 100), _s: sugg }, w > 0 && +it.acc > 0 ? { acc: R2(+it.acc) } : {}, it.an ? { an: String(it.an).slice(0, 90) } : {}, o.rm ? { rm: 1 } : {});   // 201: القطعة تبقى من صفحة ريمدي بعد التعديل
+        w: w, h: +it.h || 0, m: +it.m || 0, sec: +it.sec || 0, type: type, auto: auto, dp: dp, _d: R2(unit * q * dp / 100), _s: sugg }, w > 0 && +it.acc > 0 ? { acc: R2(+it.acc) } : {}, it.an ? { an: String(it.an).slice(0, 90) } : {}, w > 0 && haList(it).length ? { ha: haList(it).join(',') } : {}, o.rm ? { rm: 1 } : {});   // 201: القطعة تبقى من صفحة ريمدي بعد التعديل
     }).filter(it => it.q > 0);
     if (!its.length) throw new Error('لازم تبقى قطعة واحدة على الأقل');
     if (!its.some(i => !i.gift)) throw new Error('لازم تبقى قطعة مدفوعة واحدة على الأقل مع الهدية');
