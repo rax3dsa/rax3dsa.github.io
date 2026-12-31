@@ -136,7 +136,7 @@ $('addBtn').onclick = () => { if (items.length < 10) { items.push(newItem()); re
 const STK_COLORS = SHOP_COLORS.filter(c => c[1]).map(c => c[0]), STK_HEX = Object.fromEntries(SHOP_COLORS.map(c => [c[0], c[1]]));
 // v86: مطابقة أسماء الألوان بدون حساسية للهمزة (اسود = أسود)، وبعض المرادفات؛ نفس منطق الموقع والـWorker
 const CN = s => String(s || '').replace(/[\u064B-\u065F\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
-const STK_ALIAS = { 'رصاصي': 'رمادي', 'كحلي': 'أزرق', 'سماوي': 'أزرق', 'زهري': 'وردي', 'قهوائي': 'بني', 'بنفسجى': 'بنفسجي' };
+const STK_ALIAS = { 'اخضر فاتح': 'أخضر', 'رصاصي': 'رمادي', 'كحلي': 'أزرق', 'سماوي': 'أزرق', 'زهري': 'وردي', 'قهوائي': 'بني', 'بنفسجى': 'بنفسجي' };
 const STK_HEX_X = { 'كحلي': '#1f3a7a', 'رصاصي': '#8f969a' };
 const STK_EN = { white: 'أبيض', black: 'أسود', gray: 'رمادي', grey: 'رمادي', silver: 'رمادي', graphite: 'رمادي', charcoal: 'رمادي', red: 'أحمر', orange: 'برتقالي', yellow: 'أصفر', green: 'أخضر', lime: 'أخضر', olive: 'أخضر', mint: 'أخضر', blue: 'أزرق', navy: 'أزرق', cyan: 'أزرق', sky: 'أزرق', purple: 'بنفسجي', violet: 'بنفسجي', lavender: 'بنفسجي', pink: 'وردي', magenta: 'وردي', rose: 'وردي', gold: 'ذهبي', brown: 'بني', coffee: 'بني', bronze: 'بني', chocolate: 'بني' };
 const STK_BYN = Object.fromEntries(STK_COLORS.map(c => [CN(c), c]));
@@ -175,11 +175,12 @@ let STK = null, STK_TYPE = '', STK_Q = [], STK_T = null, STK_BUSY = false, STK_O
 const STK_BASE_EN = { white: 'أبيض', black: 'أسود', gray: 'رمادي', grey: 'رمادي', red: 'أحمر', orange: 'برتقالي', yellow: 'أصفر', green: 'أخضر', blue: 'أزرق', purple: 'بنفسجي', pink: 'وردي', gold: 'ذهبي', brown: 'بني' };
 const stkNm = c => String(c || '').replace(/\s+/g, ' ').trim();
 function stkSiteKey(c) {   // أساسي: اسمه العربي؛ مستقل: 'x:' + الاسم بحروف صغيرة
-  const n = CN(c); if (STK_BYN[n]) return STK_BYN[n]; if (n === 'رصاصي') return 'رمادي';
+  const n = CN(c); if (STK_BYN[n]) return STK_BYN[n]; if (n === 'رصاصي') return 'رمادي'; if (n === 'اخضر فاتح') return 'أخضر';
   const e = STK_BASE_EN[stkNm(c).toLowerCase()]; if (e) return e; return 'x:' + stkNm(c).toLowerCase();
 }
 const STK_ARW = { base: { blue: 'أزرق', green: 'أخضر', red: 'أحمر', yellow: 'أصفر', orange: 'برتقالي', pink: 'وردي', purple: 'بنفسجي', brown: 'بني', gray: 'رمادي', grey: 'رمادي', gold: 'ذهبي', white: 'أبيض', black: 'أسود' }, mod: { sky: 'سماوي', ice: 'ثلجي', baby: 'بيبي', light: 'فاتح', pale: 'باهت', dark: 'غامق', deep: 'غامق', navy: 'كحلي', soft: 'ناعم', matte: 'مطفي', silk: 'حريري', mint: 'نعناعي', lime: 'ليموني', fire: 'ناري', engine: '' }, one: { beige: 'بيج', cream: 'كريمي', tan: 'رملي', khaki: 'خاكي', ivory: 'عاجي', teal: 'تيل', turquoise: 'فيروزي', maroon: 'عنابي', burgundy: 'خمري', lavender: 'لافندر', silver: 'فضي', transparent: 'شفاف', clear: 'شفاف', rose: 'وردي غامق' } };
-function stkArName(en) {   // «Blue Sky» ← «أزرق سماوي»؛ غير المعروف يبقى كما كُتب
+function stkArName(en) { return colLbl(stkArRaw(en)); }
+function stkArRaw(en) {   // «Blue Sky» ← «أزرق سماوي»؛ غير المعروف يبقى كما كُتب
   const w = stkNm(en).toLowerCase().split(/[^a-z]+/).filter(Boolean); if (!w.length) return stkNm(en);
   if (w.length === 1 && STK_ARW.one[w[0]]) return STK_ARW.one[w[0]];
   const b = w.find(x => STK_ARW.base[x]), mods = w.filter(x => x !== b && STK_ARW.mod[x] != null).map(x => STK_ARW.mod[x]).filter(Boolean);
@@ -194,7 +195,7 @@ function stkSiteSync(d) {
   const sc = [], same = {};
   (Array.isArray(d.sc) ? d.sc : []).filter(x => x && x.k && x.ar && /^#[0-9a-f]{6}$/i.test(x.h)).slice(0, 40).forEach(x => {
     const h = x.h.toLowerCase(), t = baseHex[h] || (sc.find(y => y.h.toLowerCase() === h) || {}).k;
-    if (t) same[x.k] = t; else sc.push({ k: String(x.k).slice(0, 40), ar: String(x.ar).slice(0, 30), en: String(x.en || x.ar).slice(0, 30), h: x.h });
+    if (t) same[x.k] = t; else sc.push({ k: String(x.k).slice(0, 40), ar: colLbl(String(x.ar)).slice(0, 30), en: String(x.en || x.ar).slice(0, 30), h: x.h });
   });
   d.sc = sc;
   d.rows.forEach(r => {
@@ -1058,7 +1059,7 @@ function itemQty(rs) {   // الأكثر مبيعًا بالعدد؛ الاسم 
 }
 function colorQty(rs) {   // الأكثر مبيعًا بالعدد حسب اللون؛ السطر متعدد الألوان يُحسب لكل لون فيه
   const m = new Map();
-  rs.forEach(r => (r.items || []).forEach(i => { const cs = String(i.color || '').split(/[،,+]|\s—\s/).map(x => x.trim()).filter(Boolean); if (!cs.length) return; cs.forEach(c => { const o = m.get(c) || { n: c, q: 0, o: 0 }; o.q += Number(i.q) || 0; o.o++; m.set(c, o); }); }));
+  rs.forEach(r => (r.items || []).forEach(i => { const cs = String(i.color || '').split(/[،,+]|\s—\s/).map(x => colLbl(x.trim())).filter(Boolean); if (!cs.length) return; cs.forEach(c => { const o = m.get(c) || { n: c, q: 0, o: 0 }; o.q += Number(i.q) || 0; o.o++; m.set(c, o); }); }));
   return [...m.values()].sort((a, b) => b.q - a.q || b.o - a.o);
 }
 function topColorHtml(title, rs) {
@@ -1107,7 +1108,7 @@ function topCatHtml(title, rs) {
 }
 function colorByCat(rs) {   // لكل قسم: ألوانه الأكثر مبيعًا بالعدد (السطر متعدد الألوان يُحسب لكل لون)
   const m = new Map();
-  rs.forEach(r => (r.items || []).forEach(i => { const c = catOfItem(i), cs = String(i.color || '').split(/[،,+]|\s—\s/).map(x => x.trim()).filter(Boolean); if (!c || !cs.length) return; const q = Number(i.q) || 0;
+  rs.forEach(r => (r.items || []).forEach(i => { const c = catOfItem(i), cs = String(i.color || '').split(/[،,+]|\s—\s/).map(x => colLbl(x.trim())).filter(Boolean); if (!c || !cs.length) return; const q = Number(i.q) || 0;
     const o = m.get(c) || { n: c, q: 0, cl: new Map() }; o.q += q; cs.forEach(x => o.cl.set(x, (o.cl.get(x) || 0) + q)); m.set(c, o); }));
   return [...m.values()].sort((a, b) => b.q - a.q).map(o => ({ n: o.n, q: o.q, cl: [...o.cl].sort((a, b) => b[1] - a[1]).slice(0, 3) }));
 }
@@ -1790,9 +1791,9 @@ async function fillFromOrder(o) {
     const sp = /^🎨\s*طلب خاص\s*[—–-]\s*ألوان مختلفة:\s*([^|]+?)(?:\s*\|\s*(.*))?$/.exec(note);
     if (sp) { color = sp[1]; note = (sp[2] || '').trim(); }
     // أسماء الألوان بالإنجليزي (رسالة عميل يستخدم النسخة الإنجليزية) تتحول للعربي. أي لون غير معروف يبقى في الوصف حتى لا تضيع معلومة كتبها العميل
-    const names = colSet(String(color || '').replace(/,/g, '،')).map(n => EN_COL[n.toLowerCase()] || n);
-    const okCol = names.filter(n => n !== 'كما بالصورة' && SHOP_COLORS.some(c => c[0] === n)).slice(0, 5).join('، ');
-    const odd = names.filter(n => !SHOP_COLORS.some(c => c[0] === n) && !/^(اللون الأساسي|ألوان متعددة|original colou?r|multiple colou?rs)$/i.test(n)).join('، ');
+    const names = colSet(String(color || '').replace(/,/g, '،')).map(n => colLbl(EN_COL[n.toLowerCase()] || n));
+    const okCol = names.filter(n => n !== 'كما بالصورة' && allColors().some(c => c[0] === n)).slice(0, 5).join('، ');
+    const odd = names.filter(n => !allColors().some(c => c[0] === n) && !/^(اللون الأساسي|ألوان متعددة|original colou?r|multiple colou?rs)$/i.test(n)).join('، ');
     const extra = [odd, size ? 'مقاس ' + size : '', note].filter(Boolean).join(' · ');
     out.push(Object.assign(newItem(), { desc: name + (extra ? ' — ' + extra : ''), color: okCol, acc: (findCat(name) || {}).acc || '', q: +q || 1,
       w: info && info.weight ? info.weight : (g || ''), h: info ? info.h || '' : '', m: info ? info.m || '' : '', sec: info ? info.sec || '' : '', pid: id, pinfo: !!info }));
@@ -2201,7 +2202,7 @@ $('edItems').addEventListener('click', e => {
 // نافذة اختيار اللون (لون واحد أو أكثر حسب طلب العميل) — للفاتورة الجديدة والتعديل
 let COLCTX = null, COLSEL = [];
 function renderColSheet() { $('colChips').innerHTML = '<div class="cchips">' + allColors().map(([n, h]) => `<button type="button" class="cchip${COLSEL.indexOf(n) >= 0 ? ' on' : ''}" data-color="${n}" aria-pressed="${COLSEL.indexOf(n) >= 0}"><i style="${h ? 'background:' + h : ''}"></i>${n}</button>`).join('') + '</div>'; }
-function openColor(ctx, cur) { COLCTX = ctx; COLSEL = colSet(cur); renderColSheet(); $('colSheet').classList.add('on'); }
+function openColor(ctx, cur) { COLCTX = ctx; COLSEL = colSet(cur).map(colLbl); renderColSheet(); $('colSheet').classList.add('on'); }
 $('colChips').addEventListener('click', e => {
   const b = e.target.closest('[data-color]'); if (!b) return; const n = b.dataset.color, k = COLSEL.indexOf(n);
   if (k >= 0) COLSEL.splice(k, 1); else { if (n === 'كما بالصورة') COLSEL = []; else COLSEL = COLSEL.filter(x => x !== 'كما بالصورة'); if (COLSEL.length < 8) COLSEL.push(n); }
