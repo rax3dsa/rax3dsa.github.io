@@ -136,7 +136,7 @@ $('addBtn').onclick = () => { if (items.length < 10) { items.push(newItem()); re
 const STK_COLORS = SHOP_COLORS.filter(c => c[1]).map(c => c[0]), STK_HEX = Object.fromEntries(SHOP_COLORS.map(c => [c[0], c[1]]));
 // v86: مطابقة أسماء الألوان بدون حساسية للهمزة (اسود = أسود)، وبعض المرادفات؛ نفس منطق الموقع والـWorker
 const CN = s => String(s || '').replace(/[\u064B-\u065F\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
-const STK_ALIAS = { 'اخضر فاتح': 'أخضر', 'رصاصي': 'رمادي', 'كحلي': 'أزرق', 'سماوي': 'أزرق', 'زهري': 'وردي', 'قهوائي': 'بني', 'بنفسجى': 'بنفسجي' };
+const STK_ALIAS = { 'اخضر فاتح': 'أخضر', 'ازرق غامق': 'أزرق', 'رصاصي': 'رمادي', 'كحلي': 'أزرق', 'سماوي': 'أزرق', 'زهري': 'وردي', 'قهوائي': 'بني', 'بنفسجى': 'بنفسجي' };
 const STK_HEX_X = { 'كحلي': '#1f3a7a', 'رصاصي': '#8f969a' };
 const STK_EN = { white: 'أبيض', black: 'أسود', gray: 'رمادي', grey: 'رمادي', silver: 'رمادي', graphite: 'رمادي', charcoal: 'رمادي', red: 'أحمر', orange: 'برتقالي', yellow: 'أصفر', green: 'أخضر', lime: 'أخضر', olive: 'أخضر', mint: 'أخضر', blue: 'أزرق', navy: 'أزرق', cyan: 'أزرق', sky: 'أزرق', purple: 'بنفسجي', violet: 'بنفسجي', lavender: 'بنفسجي', pink: 'وردي', magenta: 'وردي', rose: 'وردي', gold: 'ذهبي', brown: 'بني', coffee: 'بني', bronze: 'بني', chocolate: 'بني' };
 const STK_BYN = Object.fromEntries(STK_COLORS.map(c => [CN(c), c]));
