@@ -164,9 +164,25 @@ const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDa
 const BUY_CATS = [['part', 'قطع غيار للطابعة'], ['fil', 'فلمنت'], ['medal', 'ميداليات'], ['bag', 'أكياس شفافة'], ['bulb', 'لمبات'], ['mag', 'مغناطيس'], ['hand', 'خيط يد 20 سم'], ['car', 'تعليقة سيارة 40 سم'], ['pack', 'أكياس تغليف'], ['other', 'أخرى']];
 const BUY_ICON = { part: '🔧', fil: '🧵', medal: '🏅', bag: '🛍', bulb: '💡', mag: '🧲', hand: '🪢', car: '🚗', pack: '📦', other: '🧾' };
 const ACC_SEED = BUY_CATS.filter(c => c[0] !== 'fil' && c[0] !== 'other');   // v134: أقسام مستلزمات الجرد = أصناف فواتير المشتريات (ما عدا الفلمنت وأخرى)
+/* v229 (المالك 2027-01-02): أقسام الفلمنت ثلاثة ثابتة PLA و PETG و TPU، وكل قسم فيه نفس ألوان «الإضافة السريعة» الستة عشر ثابتة (ما تنحذف)،
+   وتحتها خانة لون جديد يختار قسمه. الأنواع القديمة (PLA-BASIC و PLA- HS و PLA-Silke و PLA-Mate و PLA+ و PLA-CF) تندمج في PLA بجمع البكرات لنفس لون الموقع. */
+const STK_FIX = ['PLA', 'PETG', 'TPU'], STK_FIX_SITE = { PLA: true, PETG: false, TPU: false };
+const STK_FIXC = [['Fire engine red', 'أحمر'], ['Gray', 'رمادي'], ['Black', 'أسود'], ['White', 'أبيض'], ['Blue', 'أزرق'], ['Green', 'أخضر'], ['Yellow', 'أصفر'], ['Orange', 'برتقالي'], ['Dark green', 'x:dark green'], ['Gold', 'ذهبي'], ['Pink', 'وردي'], ['Purple', 'بنفسجي'], ['Blue Sky', 'x:blue sky'], ['Beige', 'x:beige'], ['بني شوكولاتة (كاربون فايبر)', 'x:بني شوكولاتة (كاربون فايبر)'], ['Brown', 'بني']];
+const stkFixOf = n => /tpu/i.test(n) ? 'TPU' : /petg/i.test(n) ? 'PETG' : 'PLA';   // أي نوع فلمنت قديم أو جديد ← أحد الأقسام الثلاثة
+const stkSlot = (c, k) => { const n = stkNm(c).toLowerCase(), kk = k || stkSiteKey(c); return STK_FIXC.find(s => s[0].toLowerCase() === n) || STK_FIXC.find(s => s[1] === kk) || null; };   // اللون الثابت المقابل (بالاسم ثم بمفتاح الموقع)
+const stkIsFixC = c => STK_FIXC.some(s => s[0] === c);
+function stkFold(d) {   // يطبّق الأقسام الثابتة على البيانات (قبل تنظيف الصفوف، لأن مفتاح الموقع k الأصلي يُستعمل للمطابقة)
+  const fil = d.types.filter(t => !t.acc), filN = new Set(fil.map(t => t.name)), site = {};
+  fil.forEach(t => { const f = stkFixOf(t.name); site[f] = (site[f] || false) || t.site; });
+  d.types = STK_FIX.map(n => ({ name: n, site: n in site ? site[n] : STK_FIX_SITE[n], acc: false, cat: '' })).concat(d.types.filter(t => t.acc));
+  d.rows = (Array.isArray(d.rows) ? d.rows : []).map(r => { if (!r || !filN.has(String(r.t || ''))) return r; const s = stkSlot(r.c, typeof r.k === 'string' && r.k ? r.k : ''); return Object.assign({}, r, { t: stkFixOf(String(r.t)), c: s ? s[0] : r.c }); });
+}
+function stkFixFill(d) {   // كل قسم فيه الألوان الستة عشر دائمًا؛ الناقص يُضاف بعدد 0 و«نفد» (نفس حاله بالموقع: غير مسجّل = غير متوفر)
+  STK_FIX.forEach(t => STK_FIXC.forEach(s => { if (!d.rows.some(r => r.t === t && r.c === s[0])) d.rows.push({ t: t, c: s[0], q: 0, buy: true, need: false, nq: 1, code: '' }); }));
+}
 function stkDefault() {
   const rows = STK_COLORS.map(c => ({ t: 'PLA', c: c, q: 1, buy: c === 'بنفسجي', need: c === 'بنفسجي' }));   // نفس حال الموقع اليوم: البنفسجي غير متوفر
-  return { v: 1, types: [{ name: 'PLA', site: true }, { name: 'PETG', site: false }], rows: rows, next: STK_START, mailedFor: '', u: 0 };
+  return { v: 1, types: [{ name: 'PLA', site: true }, { name: 'PETG', site: false }, { name: 'TPU', site: false }], rows: rows, next: STK_START, mailedFor: '', u: 0 };
 }
 let STK = null, STK_TYPE = '', STK_Q = [], STK_T = null, STK_BUSY = false, STK_OK = false;
 /* ألوان الموقع التلقائية (المالك 11-27): كل لون مسجّل بنوع مربوط بالموقع يظهر بالموقع تلقائيًا بنفسه (Blue Sky غير Blue، Dark green غير Green)،
@@ -214,11 +230,13 @@ function stkNorm(d) {
   d = d && typeof d === 'object' ? d : stkDefault(); d.types = (Array.isArray(d.types) && d.types.length ? d.types : stkDefault().types).map(t => ({ name: String(t.name || '').slice(0, 20), site: !!t.site, acc: !!t.acc, cat: String(t.cat || '').slice(0, 10) })).filter(t => t.name);
   if (!d.accSeed) { d.accSeed = 1; ACC_SEED.forEach(c => { if (!d.types.some(t => t.name === c[1])) d.types.push({ name: c[1], site: false, acc: true, cat: c[0] }); }); }   // أقسام المستلزمات تُضاف مرة وحدة (حذفها بعدها يبقى)
   d.types.forEach(t => { const a = ACC_SEED.find(c => c[1] === t.name); if (a) { t.acc = true; t.cat = a[0]; t.site = false; } });
+  stkFold(d);
   d.rows = (Array.isArray(d.rows) ? d.rows : []).map(r => ({ t: String(r.t || ''), c: String(r.c || '').slice(0, 30), q: Math.max(0, Math.min(999, Math.floor(+r.q || 0))), buy: !!r.buy, need: r.need == null ? !!r.buy : !!r.need, nq: Math.max(1, Math.min(999, Math.floor(+r.nq || 1))), code: String(r.code || '').slice(0, 30) })).filter(r => r.t && r.c);
   const seen = new Map(); d.rows = d.rows.reduce((a, r) => { const k = STK_BYN[CN(r.c)]; if (k) r.c = k; const id = r.t + '|' + r.c, o = seen.get(id); if (o) { o.q = Math.min(999, o.q + r.q); o.buy = o.buy && r.buy; o.need = o.need || r.need; o.nq = Math.max(o.nq, r.nq); o.code = o.code || r.code; } else { seen.set(id, r); a.push(r); } return a; }, []);   // اسود → أسود (ودمج المكرر)
-  stkSiteSync(d);
+  stkFixFill(d); stkSiteSync(d);
   d.next = /^\d{4}-\d{2}-\d{2}$/.test(d.next) ? d.next : STK_START; d.mailedFor = d.mailedFor || '';
   if (!(d.v >= 2)) { d.v = 2; d.types.slice(1).forEach(t => { const rs = d.rows.filter(r => r.t === t.name); if (rs.length === STK_COLORS.length && rs.every(r => r.q === 0 && !r.buy)) d.rows = d.rows.filter(r => r.t !== t.name); }); }   // تنظيف مرة وحدة: النوع الجديد كان يتعبّى بكل الألوان تلقائيًا بالغلط
+  if (d.v < 3) d.v = 3;
   return d;
 }
 const stkRow = (d, t, c) => d.rows.find(r => r.t === t && r.c === c);
@@ -254,7 +272,7 @@ async function stkFlush() {
 }
 function stkRowUI(t, c) {   // تحديث الصف المتغيّر فقط (أسرع بكثير من إعادة رسم الجدول كله)
   const r = stkRow(STK, t, c), el = [...document.querySelectorAll('#stkBody .stk-row')].find(x => x.dataset.c === c && x.dataset.t === t); if (!r || !el || STK_ONLY || STK_TYPE !== t) return stkRender();
-  el.querySelector('.stk-q b').textContent = r.q; const b = el.querySelector('.stk-b[data-buy]'); if (b) { b.className = 'stk-b ' + (r.buy ? 'buy' : 'ok'); b.textContent = r.buy ? '🔴 نفد' : '🟢 متوفر'; } const nb2 = el.querySelector('.stk-b[data-need]'); if (nb2) { nb2.className = 'stk-b ' + (r.need ? 'need' : 'off'); nb2.textContent = r.need ? '🛒 اشترِ' : 'لا'; } const nqi = el.querySelector('.stk-nq'); if (nqi) { nqi.classList.toggle('off', !r.need); if (document.activeElement !== nqi) nqi.value = r.nq; }
+  el.querySelector('.stk-q b').textContent = r.q; el.classList.toggle('zero', !r.q); const b = el.querySelector('.stk-b[data-buy]'); if (b) { b.className = 'stk-b ' + (r.buy ? 'buy' : 'ok'); b.textContent = r.buy ? '🔴 نفد' : '🟢 متوفر'; } const nb2 = el.querySelector('.stk-b[data-need]'); if (nb2) { nb2.className = 'stk-b ' + (r.need ? 'need' : 'off'); nb2.textContent = r.need ? '🛒 اشترِ' : 'لا'; } const nqi = el.querySelector('.stk-nq'); if (nqi) { nqi.classList.toggle('off', !r.need); if (document.activeElement !== nqi) nqi.value = r.nq; }
   const n = STK.rows.filter(x => x.need).length; $('stkDone').textContent = '✔ تم الجرد (التذكير القادم بعد أسبوعين)' + (n ? ' · ' + n + ' بحاجة شراء' : '');
 }
 let STK_ONLY = false, STK_G = 'fil', STK_LAST = {};
@@ -263,11 +281,12 @@ function stkRender() {
   if (!d.types.some(t => t.name === STK_TYPE)) STK_TYPE = d.types[0].name;
   { const g = (stkTy(d, STK_TYPE) || {}).acc ? 'acc' : 'fil', nF = d.types.filter(t => !t.acc).length, nA = d.types.length - nF;
     $('stkGroups').innerHTML = `<button type="button" data-grp="fil" class="${g === 'fil' ? 'on' : ''}">🧵 الفلمنت (${nF})</button><button type="button" data-grp="acc" class="${g === 'acc' ? 'on' : ''}">🧰 المستلزمات (${nA})</button>`; STK_G = g; }
-  $('stkTabs').innerHTML = `<select id="stkPick" aria-label="${STK_G === 'acc' ? 'القسم' : 'نوع الفلمنت'}">` + d.types.filter(t => !!t.acc === (STK_G === 'acc')).map(t => `<option value="${esc(t.name)}"${t.name === STK_TYPE ? ' selected' : ''}>${t.acc ? (BUY_ICON[t.cat] || '🧾') + ' ' : ''}${esc(t.name)}${t.site ? ' 🔗' : ''}</option>`).join('') + '</select>';
-  const ty = d.types.find(t => t.name === STK_TYPE), acc = !!ty.acc, rows = d.rows.filter(r => r.t === STK_TYPE);
+  if (STK_G === 'fil') $('stkTabs').innerHTML = d.types.filter(t => !t.acc).map(t => `<button type="button" data-ty="${esc(t.name)}" class="${t.name === STK_TYPE ? 'on' : ''}">${esc(t.name)}${t.site ? ' 🔗' : ''}</button>`).join('');
+  else $('stkTabs').innerHTML = `<select id="stkPick" aria-label="${STK_G === 'acc' ? 'القسم' : 'نوع الفلمنت'}">` + d.types.filter(t => !!t.acc === (STK_G === 'acc')).map(t => `<option value="${esc(t.name)}"${t.name === STK_TYPE ? ' selected' : ''}>${t.acc ? (BUY_ICON[t.cat] || '🧾') + ' ' : ''}${esc(t.name)}${t.site ? ' 🔗' : ''}</option>`).join('') + '</select>';
+  const ty = d.types.find(t => t.name === STK_TYPE), acc = !!ty.acc, fix = !acc && STK_FIX.includes(STK_TYPE), ord = c => { const i = STK_FIXC.findIndex(s => s[0] === c); return i < 0 ? 99 : i; }, rows = d.rows.filter(r => r.t === STK_TYPE).sort((a, b) => acc ? 0 : ord(a.c) - ord(b.c));
   $('stkNote').innerHTML = acc ? '🧰 <b>قسم مستلزمات</b> (بالقطع، للجرد فقط ولا يؤثر على الموقع). أي صنف عليه «🛒 اشترِ» أو نزل عدده إلى 0 يظهر تلقائيًا في «قائمة الشراء» بتبويب المشتريات.' : ty.site ? '🔗 <b>مربوط بالموقع</b>: اللون الذي عليه «🔴 نفد» يظهر للعميل بخط أحمر «غير متوفر»، وإذا رجع «🟢 متوفر» يرجع متوفرًا. خانة «للشراء؟» تذكير شراء لك فقط ولا تؤثر على الموقع. <button type="button" class="linkbtn" data-site="0">إلغاء الربط</button>'
     : 'هذا النوع غير مربوط بالموقع (للجرد فقط). <button type="button" class="linkbtn" data-site="1">ربطه بالموقع</button>';
-  $('stkNote').innerHTML += ' · <button type="button" class="linkbtn" data-deltype="1" style="color:var(--bad)">🗑 حذف هذا ' + (acc ? 'القسم' : 'النوع') + '</button>';
+  if (!fix) $('stkNote').innerHTML += ' · <button type="button" class="linkbtn" data-deltype="1" style="color:var(--bad)">🗑 حذف هذا ' + (acc ? 'القسم' : 'النوع') + '</button>';
   if (ty.site && !acc) {   // لون «نفد» هنا لكنه يظهر متوفرًا بالموقع لأن نوعًا آخر مربوطًا فيه نفس اللون «متوفر»
     const lk = new Set(d.types.filter(t => t.site && !t.acc && t.name !== STK_TYPE).map(t => t.name)), clash = [];
     rows.forEach(r => { if (!r.buy) return; const o = d.rows.filter(x => lk.has(x.t) && (x.k || stkSiteKey(x.c)) === (r.k || stkSiteKey(r.c)) && !x.buy); if (o.length) clash.push(r.c + ' (متوفر في ' + [...new Set(o.map(x => x.t))].join('، ') + ')'); });
@@ -279,12 +298,12 @@ function stkRender() {
       <button type="button" class="stk-b ${r.need ? 'need' : 'off'}" data-need="1">${r.need ? '🛒 اشترِ' : 'لا'}</button>
       <input class="stk-nq${r.need ? '' : ' off'}" type="number" inputmode="numeric" min="1" max="999" step="1" data-nq="1" value="${r.nq}" aria-label="الكمية المطلوب شراؤها">
       <button type="button" class="stk-x" data-del="1" aria-label="حذف الصنف">×</button></div>`
-    : `<div class="stk-row" data-c="${esc(r.c)}" data-t="${esc(r.t)}"><span class="stk-c"><i style="${stkHexR(r) ? 'background:' + stkHexR(r) : ''}"></i><span>${esc(r.c)}<small class="stk-code" data-code="1">${r.code ? esc(r.code) : '＋ رقم اللون'}</small></span></span>
+    : `<div class="stk-row${r.q ? '' : ' zero'}" data-c="${esc(r.c)}" data-t="${esc(r.t)}"><span class="stk-c"><i style="${stkHexR(r) ? 'background:' + stkHexR(r) : ''}"></i><span>${esc(r.c)}<small class="stk-code" data-code="1">${r.code ? esc(r.code) : '＋ رقم اللون'}</small></span></span>
       <span class="stk-q"><button type="button" data-q="-1" aria-label="إنقاص">−</button><b>${r.q}</b><button type="button" data-q="1" aria-label="زيادة">+</button></span>
       <button type="button" class="stk-b ${r.buy ? 'buy' : 'ok'}" data-buy="1">${r.buy ? '🔴 نفد' : '🟢 متوفر'}</button>
       <button type="button" class="stk-b ${r.need ? 'need' : 'off'}" data-need="1">${r.need ? '🛒 اشترِ' : 'لا'}</button>
       <input class="stk-nq${r.need ? '' : ' off'}" type="number" inputmode="numeric" min="1" max="999" step="1" data-nq="1" value="${r.nq}" aria-label="الكمية المطلوب شراؤها">
-      <button type="button" class="stk-x" data-del="1" aria-label="حذف اللون">×</button></div>`).join('') : '<p class="hint">' + (acc ? 'لا أصناف في هذا القسم، أضف من الأسفل.' : 'لا ألوان في هذا النوع، أضف من الأسفل.') + '</p>');
+      ${fix && stkIsFixC(r.c) ? '<span></span>' : '<button type="button" class="stk-x" data-del="1" aria-label="حذف اللون">×</button>'}</div>`).join('') : '<p class="hint">' + (acc ? 'لا أصناف في هذا القسم، أضف من الأسفل.' : 'لا ألوان في هذا النوع، أضف من الأسفل.') + '</p>');
   const have = new Set(rows.map(r => r.k || stkSiteKey(r.c))), miss = SHOP_COLORS.filter(c => c[1] && !have.has(c[0])), linked = new Set(d.rows.filter(r => (d.types.find(t => t.name === r.t) || {}).site).map(stkRC));
   const gone = SHOP_COLORS.filter(c => c[1] && !linked.has(c[0])).map(c => c[0]);
   // الألوان الجديدة (المستقلة) المسجّلة في أي نوع أو في سجل الموقع وليست في هذا النوع: تظهر اختصارات هنا لتسهيل إضافتها بين الأنواع
@@ -293,8 +312,9 @@ function stkRender() {
     d.rows.forEach(r2 => { if (r2.t === STK_TYPE || stkIsAcc(r2.t)) return; const k = r2.k || stkSiteKey(r2.c); if (!k.startsWith('x:') || xk.has(k)) return; xk.add(k); xtra.push({ n: r2.c, ar: stkArName(r2.c), h: stkHexR(r2) || '#8a8a8a' }); });
     (d.sc || []).forEach(x => { if (xk.has(x.k)) return; xk.add(x.k); xtra.push({ n: x.en, ar: x.ar, h: x.h }); });
   }
-  $('stkQuick').innerHTML = acc ? (rows.some(r => r.c === STK_TYPE) ? '' : '<p class="hint" style="margin:0 0 4px">إضافة سريعة:</p><div class="cchips"><button type="button" class="cchip" data-qc="' + esc(STK_TYPE) + '">＋ ' + esc(STK_TYPE) + '</button></div>') : (gone.length ? '<p class="hint" style="margin:0 0 6px;color:var(--bad)">⚠️ ألوان بالموقع غير مسجلة في أي نوع مربوط (تظهر متوفرة للعميل): <b>' + gone.join('، ') + '</b></p>' : '') + (miss.length || xtra.length ? '<p class="hint" style="margin:0 0 4px">اضغط لون لإضافته إلى ' + esc(STK_TYPE) + ':</p><div class="cchips">' + miss.map(c => { const nm = stkRegName(c[0], d); return `<button type="button" class="cchip" data-qc="${esc(nm)}" title="${c[0]}"><i style="background:${c[1]}"></i>${esc(nm)}</button>`; }).join('') + xtra.map(x => `<button type="button" class="cchip" data-qc="${esc(x.n)}" title="${esc(x.ar)} (لون جديد من نوع آخر)"><i style="background:${x.h}"></i>${esc(x.n)}</button>`).join('') + '</div>' : '');
-  const tsel = $('stkTySel'); if (document.activeElement !== tsel) tsel.innerHTML = d.types.map(t => `<option${t.name === STK_TYPE ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+  $('stkQuick').innerHTML = fix ? '' : acc ? (rows.some(r => r.c === STK_TYPE) ? '' : '<p class="hint" style="margin:0 0 4px">إضافة سريعة:</p><div class="cchips"><button type="button" class="cchip" data-qc="' + esc(STK_TYPE) + '">＋ ' + esc(STK_TYPE) + '</button></div>') : (gone.length ? '<p class="hint" style="margin:0 0 6px;color:var(--bad)">⚠️ ألوان بالموقع غير مسجلة في أي نوع مربوط (تظهر متوفرة للعميل): <b>' + gone.join('، ') + '</b></p>' : '') + (miss.length || xtra.length ? '<p class="hint" style="margin:0 0 4px">اضغط لون لإضافته إلى ' + esc(STK_TYPE) + ':</p><div class="cchips">' + miss.map(c => { const nm = stkRegName(c[0], d); return `<button type="button" class="cchip" data-qc="${esc(nm)}" title="${c[0]}"><i style="background:${c[1]}"></i>${esc(nm)}</button>`; }).join('') + xtra.map(x => `<button type="button" class="cchip" data-qc="${esc(x.n)}" title="${esc(x.ar)} (لون جديد من نوع آخر)"><i style="background:${x.h}"></i>${esc(x.n)}</button>`).join('') + '</div>' : '');
+  const tsel = $('stkTySel'); if (document.activeElement !== tsel) tsel.innerHTML = d.types.filter(t => !!t.acc === acc).map(t => `<option${t.name === STK_TYPE ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+  $('stkAddHd').textContent = acc ? '➕ صنف جديد في قسم:' : '➕ لون جديد: اختر قسمه ثم اكتب اسم اللون'; $('stkAccRow').hidden = !acc; $('stkAccRow').style.display = acc ? 'flex' : 'none';
   $('stkSync').textContent = getSync() ? (STK_OK ? '🔄 مرتبط ومتزامن مع الجهاز الثاني والموقع' : '⚠️ تعذّر الاتصال، المعروض آخر نسخة محفوظة') : '📴 الربط المشترك غير مفعّل: الجرد على هذا الجوال فقط ولا يؤثر على الموقع';
   stkFormUI();
   const n = d.rows.filter(r => r.need).length; $('stkDone').textContent = '✔ تم الجرد (التذكير القادم بعد أسبوعين)' + (n ? ' · ' + n + ' بحاجة شراء' : '');
@@ -302,7 +322,7 @@ function stkRender() {
 }
 function stkFormUI() {   // نموذج الإضافة: «اسم اللون + رقم» للفلمنت، «اسم الصنف» للمستلزمات
   const acc = stkIsAcc($('stkTySel').value || STK_TYPE);
-  $('stkColTxt').placeholder = acc ? 'اسم الصنف' : 'اسم اللون'; if (acc) $('stkColTxt').removeAttribute('list'); else $('stkColTxt').setAttribute('list', 'stkColList'); $('stkCodeTxt').hidden = acc;
+  $('stkColTxt').placeholder = acc ? 'اسم الصنف' : 'اسم اللون الجديد (مثل Silver)'; $('stkColTxt').removeAttribute('list'); $('stkCodeTxt').hidden = acc; $('stkTySel').setAttribute('aria-label', acc ? 'القسم' : 'قسم اللون');
 }
 $('stkTySel').addEventListener('change', stkFormUI);
 function stkDueCheck() {
@@ -338,6 +358,7 @@ $('stkBody').addEventListener('change', e => {
 $('stkQuick').addEventListener('click', e => { const b = e.target.closest('[data-qc]'); if (!b) return; const t = STK_TYPE, c = b.dataset.qc; stkEdit(d => { if (!stkRow(d, t, c)) d.rows.push({ t: t, c: c, q: 1, buy: false, need: false }); }); });
 $('stkAddColor').onclick = () => {
   const t = $('stkTySel').value || STK_TYPE; const isA = stkIsAcc(t); let c = $('stkColTxt').value.trim().slice(0, 30); if (!isA) c = stkCanon(c) || c; const code = ($('stkCodeTxt').value || '').trim().slice(0, 30); if (!c) { $('stkColTxt').focus(); return; }
+  if (!isA && STK_FIX.includes(t)) { const s = stkSlot(c); if (s) { $('stkMsg').style.color = 'var(--bad)'; $('stkMsg').textContent = '«' + s[0] + '» من الألوان الثابتة وموجود في ' + t + '، غيّر عدده من الجدول'; STK_TYPE = t; stkRender(); return; } }
   if (stkRow(STK, t, c)) { $('stkMsg').style.color = 'var(--bad)'; $('stkMsg').textContent = (isA ? 'هذا الصنف موجود في ' : 'هذا اللون موجود في ') + t; return; }
   $('stkColTxt').value = ''; $('stkCodeTxt').value = ''; STK_TYPE = t; stkEdit(d => { if (!stkRow(d, t, c)) d.rows.push({ t: t, c: c, q: 1, buy: false, need: false, code: code }); });
 };
@@ -528,10 +549,11 @@ function buyShowPdf(row) {
   buyPdf(row).then(o => fileReady(o.blob, 'RAX3D-Purchase-' + (row.no || 'PUR') + '-' + row.date + '.pdf', o.preview)).catch(e => { $('fileMsg').textContent = 'تعذّر تجهيز الـ PDF: ' + ((e && e.message) || e); $('fileGo').textContent = 'غير متاح'; });
 }
 /* استلام الشحنة: يضيف كميات الفاتورة للجرد (والموقع) كل لون في مكانه؛ غير المسجّل يُسجَّل بعدده. إلغاء النشر يرجّعها. */
+function stkFixRef(m) { if (stkIsAcc(m.t) || ACC_SEED.some(a => a[1] === m.t)) return m; const s = stkSlot(m.c); return { t: stkFixOf(m.t), c: s ? s[0] : m.c }; }   // فاتورة قديمة «PLA- HS — Yellow» ← PLA / Yellow
 function buyMap(l) {
   if (!STK) stkLoadLocal();
-  if (l.s) { const m = slSrc(l.s); return m.t && m.c ? m : null; }
-  const m = /^فلمنت (.+?) — (.+)$/.exec(l.n); if (l.c === 'fil' && m) return { t: m[1], c: m[2] };
+  if (l.s) { const m = slSrc(l.s); return m.t && m.c ? stkFixRef(m) : null; }
+  const m = /^فلمنت (.+?) — (.+)$/.exec(l.n); if (l.c === 'fil' && m) return stkFixRef({ t: m[1], c: m[2] });
   const lab = (BUY_CATS.find(x => x[0] === l.c) || [])[1]; return lab && l.c !== 'other' && l.c !== 'fil' && stkTy(STK, lab) ? { t: lab, c: l.n } : null;
 }
 function buyReceive(r, recv) {   // recv=true: نشر (الجرد + الموقع) · false: إلغاء النشر (يرجّع كل شيء كما كان فعلًا)
