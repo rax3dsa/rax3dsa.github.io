@@ -281,7 +281,7 @@ async function stkFlush() {
 function stkRowUI(t, c) {   // تحديث الصف المتغيّر فقط (أسرع بكثير من إعادة رسم الجدول كله)
   const r = stkRow(STK, t, c), el = [...document.querySelectorAll('#stkBody .stk-row')].find(x => x.dataset.c === c && x.dataset.t === t); if (!r || !el || STK_ONLY || STK_TYPE !== t) return stkRender();
   el.querySelector('.stk-q b').textContent = r.q; el.classList.toggle('zero', !r.q); const b = el.querySelector('.stk-b[data-buy]'); if (b) { b.className = 'stk-b ' + (r.buy ? 'buy' : 'ok'); b.textContent = r.buy ? '🔴 نفد' : '🟢 متوفر'; } const nb2 = el.querySelector('.stk-b[data-need]'); if (nb2) { nb2.className = 'stk-b ' + (r.need ? 'need' : 'off'); nb2.textContent = r.need ? '🛒 اشترِ' : 'لا'; } const nqi = el.querySelector('.stk-nq'); if (nqi) { nqi.classList.toggle('off', !r.need); if (document.activeElement !== nqi) nqi.value = r.nq; }
-  const n = STK.rows.filter(x => x.need).length; $('stkDone').textContent = '✔ تم الجرد (التذكير القادم بعد أسبوعين)' + (n ? ' · ' + n + ' بحاجة شراء' : '');
+  const n = STK.rows.filter(x => x.need).length; $('stkDone').textContent = '✔ تم الجرد (التذكير القادم بعد شهر ونصف)' + (n ? ' · ' + n + ' بحاجة شراء' : '');
 }
 let STK_ONLY = false, STK_G = 'fil', STK_LAST = {};
 function stkRender() {
@@ -329,7 +329,7 @@ function stkRender() {
   $('stkAddHd').textContent = acc ? '➕ صنف جديد في قسم:' : '➕ لون جديد: اختر قسمه ثم اكتب اسم اللون'; $('stkAccRow').hidden = !acc; $('stkAccRow').style.display = acc ? 'flex' : 'none';
   $('stkSync').textContent = getSync() ? (STK_OK ? '🔄 مرتبط ومتزامن مع الجهاز الثاني والموقع' : '⚠️ تعذّر الاتصال، المعروض آخر نسخة محفوظة') : '📴 الربط المشترك غير مفعّل: الجرد على هذا الجوال فقط ولا يؤثر على الموقع';
   stkFormUI();
-  const n = d.rows.filter(r => r.need).length; $('stkDone').textContent = '✔ تم الجرد (التذكير القادم بعد أسبوعين)' + (n ? ' · ' + n + ' بحاجة شراء' : '');
+  const n = d.rows.filter(r => r.need).length; $('stkDone').textContent = '✔ تم الجرد (التذكير القادم بعد شهر ونصف)' + (n ? ' · ' + n + ' بحاجة شراء' : '');
   setTimeout(() => { try { slReconcile(); } catch (e) {} }, 0);
 }
 function stkFormUI() {   // نموذج الإضافة: «اسم اللون + رقم» للفلمنت، «اسم الصنف» للمستلزمات
@@ -340,7 +340,7 @@ $('stkTySel').addEventListener('change', stkFormUI);
 function stkDueCheck() {
   const d = STK; if (!d) return; const due = todayStr() >= d.next;
   $('stkDue').hidden = !due; $('stockDot').hidden = !due;
-  if (due) { $('stkDue').innerHTML = '🧾 <b>موعد الجرد الدوري</b> (كل أسبوعين): راجع الكميات وحدّث «طلب شراء»، ثم اضغط «تم الجرد».'; const k = 'rax3d_stk_toast'; try { if (localStorage.getItem(k) !== todayStr()) { localStorage.setItem(k, todayStr()); toast('🧾 موعد جرد الفلمنت'); } } catch (e) {} }
+  if (due) { $('stkDue').innerHTML = '🧾 <b>موعد الجرد الدوري</b> (كل شهر ونصف): راجع الكميات وحدّث «طلب شراء»، ثم اضغط «تم الجرد».'; const k = 'rax3d_stk_toast'; try { if (localStorage.getItem(k) !== todayStr()) { localStorage.setItem(k, todayStr()); toast('🧾 موعد جرد الفلمنت'); } } catch (e) {} }
   // الإيميل: مرة وحدة لكل موعد (الـWorker يرسله تلقائيًا لو فعّلت المهمة المجدولة، وهذا احتياط لو ما فُعّلت)
   if (due && DATA && DATA.role === 'admin' && getSync() && d.mailedFor !== d.next && STK_OK) {
     const due0 = d.next, list = d.rows.filter(r => r.need).map(r => r.t + ' ' + r.c).join('، ') || 'لا شيء';
@@ -387,7 +387,7 @@ $('stkAddAcc').onclick = () => {
   const n = $('stkAccTxt').value.trim().slice(0, 20); if (!n) return; if (STK.types.some(t => t.name.toLowerCase() === n.toLowerCase())) { $('stkMsg').style.color = 'var(--bad)'; $('stkMsg').textContent = 'القسم موجود'; return; }
   $('stkAccTxt').value = ''; STK_TYPE = n; stkEdit(d => { if (!d.types.some(t => t.name === n)) d.types.push({ name: n, site: false, acc: true, cat: 'other' }); });
 };
-$('stkDone').onclick = () => { const nx = addDays(todayStr(), 14); stkEdit(d => { d.next = nx; }); $('stkDue').hidden = true; $('stockDot').hidden = true; toast('✔ تم الجرد — التذكير القادم ' + nx); };
+$('stkDone').onclick = () => { const nx = addDays(todayStr(), 45); /* v232: كل شهر ونصف بطلب المالك */ stkEdit(d => { d.next = nx; }); $('stkDue').hidden = true; $('stockDot').hidden = true; toast('✔ تم الجرد — التذكير القادم ' + nx); };
 document.querySelector('nav button[data-tab="stock"]').addEventListener('click', () => stkSync(true));
 setInterval(() => { if (document.hidden || !DATA) return; if ($('stock').classList.contains('on')) stkSync(); }, 45000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA) stkSync(); });
