@@ -298,7 +298,7 @@ function stkRender() {
       <button type="button" class="stk-b ${r.need ? 'need' : 'off'}" data-need="1">${r.need ? '🛒 اشترِ' : 'لا'}</button>
       <input class="stk-nq${r.need ? '' : ' off'}" type="number" inputmode="numeric" min="1" max="999" step="1" data-nq="1" value="${r.nq}" aria-label="الكمية المطلوب شراؤها">
       <button type="button" class="stk-x" data-del="1" aria-label="حذف الصنف">×</button></div>`
-    : `<div class="stk-row${r.q ? '' : ' zero'}" data-c="${esc(r.c)}" data-t="${esc(r.t)}"><span class="stk-c"><i style="${stkHexR(r) ? 'background:' + stkHexR(r) : ''}"></i><span>${esc(r.c)}<small class="stk-code" data-code="1">${r.code ? esc(r.code) : '＋ رقم اللون'}</small></span></span>
+    : `<div class="stk-row${r.q ? '' : ' zero'}" data-c="${esc(r.c)}" data-t="${esc(r.t)}"><span class="stk-c"><i style="${stkHexR(r) ? 'background:' + stkHexR(r) : ''}"></i><span>${esc(r.c)}</span></span>
       <span class="stk-q"><button type="button" data-q="-1" aria-label="إنقاص">−</button><b>${r.q}</b><button type="button" data-q="1" aria-label="زيادة">+</button></span>
       <button type="button" class="stk-b ${r.buy ? 'buy' : 'ok'}" data-buy="1">${r.buy ? '🔴 نفد' : '🟢 متوفر'}</button>
       <button type="button" class="stk-b ${r.need ? 'need' : 'off'}" data-need="1">${r.need ? '🛒 اشترِ' : 'لا'}</button>
@@ -322,7 +322,7 @@ function stkRender() {
 }
 function stkFormUI() {   // نموذج الإضافة: «اسم اللون + رقم» للفلمنت، «اسم الصنف» للمستلزمات
   const acc = stkIsAcc($('stkTySel').value || STK_TYPE);
-  $('stkColTxt').placeholder = acc ? 'اسم الصنف' : 'اسم اللون الجديد (مثل Silver)'; $('stkColTxt').removeAttribute('list'); $('stkCodeTxt').hidden = acc; $('stkTySel').setAttribute('aria-label', acc ? 'القسم' : 'قسم اللون');
+  $('stkColTxt').placeholder = acc ? 'اسم الصنف' : 'اسم اللون الجديد (مثل Silver)'; $('stkColTxt').removeAttribute('list'); $('stkCodeTxt').hidden = true;   // v230: «رقم اللون» مخفي (طلب المالك)، والأرقام المحفوظة تبقى بالبيانات $('stkTySel').setAttribute('aria-label', acc ? 'القسم' : 'قسم اللون');
 }
 $('stkTySel').addEventListener('change', stkFormUI);
 function stkDueCheck() {
